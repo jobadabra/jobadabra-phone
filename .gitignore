@@ -1,0 +1,4 @@
+node_modules/
+ios/
+!modules/**/ios/
+.expo/

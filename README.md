@@ -1,0 +1,23 @@
+# Jobadabra for iPhone
+
+A form our servers filled and keep open for its person opens here, and the employer's site is reached through this phone's mobile data while the form is on the screen.
+
+```
+employer <-- TCP, mobile data only -- this app <== one WebSocket, many connections ==> egress floor <-- the browser on our servers
+                                      this app shows the site's own phone page (jobadabra-web website/public/ready-form.js)
+```
+
+| Part | File |
+|---|---|
+| Screens before and around the form | `App.js` |
+| The link and the site's calls | `lib/site.mjs` |
+| The connection, made again after a drop | `lib/relay.mjs` |
+| The wire format, public addresses only, the data limit | `lib/frames.mjs`, `lib/allowed.mjs`, `lib/phone-end.mjs` |
+| Sockets that use mobile data only | `modules/mobile-socket/` |
+
+- Tests: `npm test`.
+- Put it on an iPhone (Xcode, the phone on a cable with Developer Mode on): `APPLE_TEAM=<team id> npm run phone`. A free Apple account's build works for 7 days. Expo Go cannot run it: it has its own native module.
+- CI (`.github/workflows/ci.yml`): the tests and an unsigned iPhone build on every pull request and on main. Delivery through TestFlight waits for the paid Apple Developer account.
+- It works only while it is on the screen: iOS closes its connections in the background.
+- `lib/frames.mjs`, `lib/allowed.mjs` and `lib/phone-end.mjs` also stand in jobadabra-web `ops/hosted/ready-fill/phone/`, the other end of the same wire: a change of the format goes to both, the site first.
+- The site's switches: `READY_PHONE` (the phone page) and `READY_PHONE_NET` (this app). Design: jobadabra-web `docs/superpowers/specs/2026-12-23-phone-network-design.md`.
