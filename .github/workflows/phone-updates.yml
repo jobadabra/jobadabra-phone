@@ -1,0 +1,55 @@
+# Every merge to main: all of ci.yml, a start of the app included, then the app's new JavaScript goes to the phones that have a build with the same native parts (expo-updates, channel "preview"). They load it at their next start and use it at the one after.
+# Why (owner, 24 Dec 2026): "Can we add CD, that will update outomatically the expo app version ?"
+# Safety: whoever holds EXPO_TOKEN can put code on those phones. So it is a secret of the environment `phone-updates`, which only main may use; this never runs for a pull request or a fork;
+# the token is given to the publishing steps alone, after everything is installed without install scripts. Updates are not signed on Expo's free plan: see app.config.js for the condition before anyone else gets the app.
+name: Phone updates
+on:
+  push: {branches: [main]}
+permissions: {contents: read}
+concurrency: {group: phone-updates, cancel-in-progress: false}
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml   # the tests, the whole iPhone build, and a start of the app in a simulator
+  publish:
+    needs: checks
+    if: github.repository == 'jobadabra/jobadabra-phone' && github.ref == 'refs/heads/main'
+    environment: phone-updates
+    runs-on: macos-latest   # the same system as the cable build, so both work out the same fingerprint
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - id: project
+        run: |
+          id="$(jq -r '.expo.extra.eas.projectId // empty' app.json)"; echo "id=$id" >> "$GITHUB_OUTPUT"
+          [ -n "$id" ] || echo "No Expo project id in app.json yet: nothing was published." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.project.outputs.id != ''
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/eas" --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+      - name: The key works, and for this project
+        if: steps.project.outputs.id != ''
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          eas="$RUNNER_TEMP/eas/node_modules/.bin/eas"
+          [ -n "$EXPO_TOKEN" ] || say "Nothing was published: the environment phone-updates has no EXPO_TOKEN."
+          who="$("$eas" whoami 2>/dev/null | head -n 1)" && [ -n "$who" ] || say "Nothing was published: Expo does not accept EXPO_TOKEN. Make a new key for the robot user and store it again in the environment phone-updates."
+          "$eas" project:info --non-interactive >/dev/null 2>&1 || "$eas" project:info >/dev/null 2>&1 </dev/null || say "Nothing was published: the key works, but it cannot read the Expo project named in app.json."
+          echo "Expo knows this key as: $who"
+      - name: Publish
+        if: steps.project.outputs.id != ''
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MESSAGE: ${{ github.event.head_commit.message }}   # through env, never inlined in the script
+        run: |
+          eas="$RUNNER_TEMP/eas/node_modules/.bin/eas"; runtime() { jq -r '[.. | objects | .runtimeVersion? // empty] | first // empty' "$1"; }
+          "$eas" update:list --branch preview --platform ios --limit 1 --json --non-interactive > "$RUNNER_TEMP/before.json" || echo '{}' > "$RUNNER_TEMP/before.json"   # the first time there is no such branch
+          "$eas" update --channel preview --environment preview --platform ios --message "$(printf '%s' "$MESSAGE" | head -n 1 | cut -c1-200)" --json --non-interactive > "$RUNNER_TEMP/after.json"
+          before="$(runtime "$RUNNER_TEMP/before.json")"; after="$(runtime "$RUNNER_TEMP/after.json")"
+          [ -n "$after" ] || { echo "Expo named no runtime version for this update." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if [ "$before" = "$after" ]; then echo "Published. The phone loads it at its next start and uses it at the one after." >> "$GITHUB_STEP_SUMMARY"
+          else echo "**Needs a new install by cable**: this merge changed native parts, so phones with an older build do not get it." >> "$GITHUB_STEP_SUMMARY"; fi

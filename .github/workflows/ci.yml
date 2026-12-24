@@ -1,10 +1,9 @@
 # The app's own checks: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
-# On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main.
+# On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main through phone-updates.yml, which publishes only after it.
 # No secret is used here. Delivery to phones (TestFlight) is not here yet: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
 name: CI
 on:
   workflow_call:
-  push: {branches: [main]}
 permissions: {contents: read}
 jobs:
   test:
@@ -24,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: npm ci --no-audit --no-fund
+      - name: The fingerprint an update would be published with
+        run: echo "PUBLISHED=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"
       - run: npx expo prebuild -p ios --no-install
       - run: pod install
         working-directory: ios
@@ -35,6 +36,43 @@ jobs:
           xcodebuild -workspace Jobadabra.xcworkspace -scheme Jobadabra -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/dd" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|warning: .*MobileSocket|BUILD ' || true
           grep -q 'BUILD SUCCEEDED' "$RUNNER_TEMP/build.log"
+      # An update only reaches a build with the same fingerprint, so one that differs here would silently never arrive on the phone.
+      - name: The built app has that same fingerprint
+        run: |
+          built="$(cat "$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app" -name fingerprint -type f | head -1)")"
+          echo "published with: $PUBLISHED"; echo "built app:      $built"
+          [ -n "$built" ] && [ "$built" = "$PUBLISHED" ]
       - if: failure()
         uses: actions/upload-artifact@v4
         with: {name: build-log, path: "${{ runner.temp }}/build.log", retention-days: 7}
+  # An update that crashes after its first screen cannot be taken back on a phone, only repaired by a newer one: so the app must start here first, on GitHub's own Mac.
+  start:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Build for the simulator, with the app's own JavaScript inside
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Jobadabra.xcworkspace -scheme Jobadabra -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/sim" ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/sim.log" | grep --line-buffered -E 'error:|BUILD ' || true
+          grep -q 'BUILD SUCCEEDED' "$RUNNER_TEMP/sim.log"
+      - name: The app starts and is still running after 20 seconds
+        run: |
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')"
+          xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
+          xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Release-iphonesimulator/Jobadabra.app"
+          pid="$(xcrun simctl launch "$phone" top.jobadabra.phone | awk '{print $NF}')"; echo "started as $pid"
+          sleep 20; xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/start.png"
+          kill -0 "$pid"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: start, path: "${{ runner.temp }}/start.png", retention-days: 7, if-no-files-found: ignore}
