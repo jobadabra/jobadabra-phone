@@ -156,6 +156,11 @@ test('the made-up pair both apps are checked with', () => {
   assert.deepEqual([pledgeOf({sha256}, shown), numberOf({sha256}, {shown, hello}), Buffer.from(sha256(fromText(keysOf({hmac}, {shown, hello, qr})))).toString('hex').slice(0, 16)], ['KDfoNln9btM9lDYPWBUNxawi8uXou5EW3tC2DTYbqCA=', '545 297', '127c63ffcca43f11']);
   assert.deepEqual([...join(shown, hello)].length, 227);
 });
+test('the camera tells the app only Jobadabra\'s own code, runs only on the screen, and keeps no picture', () => {
+  const swift = readFileSync(new URL('../modules/code-scanner/ios/CodeScannerModule.swift', import.meta.url), 'utf8');
+  assert.equal(swift.split('onCode(').length, 2); assert.match(swift, /hasPrefix\("jobadabra-form:\/\/connect"\)[^\n]*else \{ return \}/);
+  assert.match(swift, /window != nil/); assert.ok(!/PhotoOutput|MovieFileOutput|VideoDataOutput|print\(|NSLog/.test(swift));
+});
 test('the keys stay on this iPhone, only while it is unlocked, and nothing about the connection is logged', () => {
   const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.match(read('modules/phone-keys/ios/KeyStore.swift'), /kSecAttrAccessibleWhenUnlockedThisDeviceOnly/);

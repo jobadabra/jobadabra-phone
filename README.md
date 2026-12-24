@@ -14,6 +14,7 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 | Focus, Jobs and Applying, with made-up jobs (example build, or "See an example") | `screens/`, `lib/example.mjs`, `lib/lists.mjs` |
 | Connecting to the person's computer (off: `EXPO_PUBLIC_LISTS=1` builds only) | `screens/Connect.js`, `lib/connection.mjs`, `lib/pair.mjs` |
 | This phone's keys, in the Keychain | `modules/phone-keys/` |
+| The camera that reads the computer's code | `modules/code-scanner/` |
 | The link and the site's calls | `lib/site.mjs` |
 | The connection, made again after a drop | `lib/relay.mjs` |
 | The wire format, public addresses only, the data limit | `lib/frames.mjs`, `lib/allowed.mjs`, `lib/phone-end.mjs` |

@@ -1,10 +1,12 @@
 // The first screens of a phone that shows its computer's lists: connect, compare the number, connected, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
 // Until the three screens read the real copy, a connected phone shows only that it is connected.
 import {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, View} from 'react-native';
+import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
 import {SITE} from '../lib/site.mjs';
+import {CodeScanner, mayScan} from '../modules/code-scanner';
 import {keys} from '../modules/phone-keys';
 import Home from './Home';
 import {Icon} from './icons';
@@ -30,21 +32,41 @@ function Message({icon, title, text, note, busy, children}) {
     </SafeAreaView>
   );
 }
-function Steps({back}) {
+function Steps({back, scan}) {
   const c = useTheme();
   const step = (title, text) => <Card key={title}><T style={styles.h3}>{title}</T><Muted style={{fontSize: 15, lineHeight: 22, marginTop: 4}}>{text}</Muted></Card>;
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: c.bg}}>
+    <View style={{flex: 1, backgroundColor: c.bg}}>
+      <SafeAreaView edges={['top']} style={styles.grow}>
       <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={{flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 16, alignSelf: 'flex-start'}}>
         <Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={[styles.strong, {color: c.signal}]}>Back</T>
       </Pressable>
       <ScrollView contentContainerStyle={styles.list}>
         <T accessibilityRole="header" style={{fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4}}>Connect to your computer</T>
         {step('1. On your computer', 'Open Jobadabra, then Settings, Connections, Connect a phone.')}
-        {step('2. On this phone', 'Open the Camera and point it at the code on your computer.')}
+        {step('2. On this phone', 'Press Scan the code and point this phone at your computer.')}
         {step('3. Press Allow on your computer', 'First check that both show the same number.')}
       </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+      <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}><View style={{padding: 16, paddingBottom: 12}}><Act text="Scan the code" main onPress={scan} /></View></SafeAreaView>
+    </View>
+  );
+}
+/** The camera, dark in both themes: only the code matters here. */
+function Scan({close, onCode}) {
+  return (
+    <View style={{flex: 1, backgroundColor: '#0b1016'}}>
+      <StatusBar style="light" />
+      <CodeScanner style={StyleSheet.absoluteFill} onCode={({nativeEvent}) => onCode(nativeEvent.text)} />
+      <SafeAreaView style={{flex: 1, justifyContent: 'space-between'}}>
+        <View style={{marginTop: 24, marginHorizontal: 20, padding: 14, borderRadius: 14, backgroundColor: 'rgba(11,16,22,0.8)'}}>
+          <T accessibilityRole="header" style={[styles.h2, {color: '#e8ecf0', textAlign: 'center'}]}>Point at the code on your computer</T>
+          <T style={{color: '#c3ccd6', textAlign: 'center', marginTop: 4}}>Settings, Connections, Connect a phone</T>
+        </View>
+        <View style={{alignSelf: 'center', width: 250, height: 250, borderRadius: 28, borderWidth: 3, borderColor: '#ffb224'}} />
+        <Pressable accessibilityRole="button" onPress={close} style={[styles.button, tall, {marginHorizontal: 20, marginBottom: 12, borderColor: '#51657c', backgroundColor: 'rgba(11,16,22,0.8)'}]}><T style={[styles.buttonText, {color: '#e8ecf0'}]}>Cancel</T></Pressable>
+      </SafeAreaView>
+    </View>
   );
 }
 function Example({close, openForm}) {
@@ -65,7 +87,7 @@ function Example({close, openForm}) {
 const WAY = 'On your computer, open Settings, Connections, Connect a phone, and scan the new code.';
 /** `onLink`: told when the computer's code opened the app, so this comes to the front. `start`: only for drawing a screen by itself. */
 export default function Connect({openForm, onLink, start}) {
-  const [view, setView] = useState(start?.view || {screen: 'loading', number: '', offline: false, telling: false}), [page, setPage] = useState(start?.page || ''), link = useRef(null), told = useRef(onLink);
+  const [view, setView] = useState(start?.view || {screen: 'loading', number: '', offline: false, telling: false}), [page, setPage] = useState(start?.page || ''), link = useRef(null), told = useRef(onLink), wake = useRef(null);
   if (!link.current) link.current = createConnection({keys, onChange: setView});
   const at = link.current;
   useEffect(() => { told.current = onLink; }, [onLink]);
@@ -82,15 +104,22 @@ export default function Connect({openForm, onLink, start}) {
       running = false;
       if (!stopped) timer = setTimeout(look, wait);
     };
+    wake.current = look;
     at.load().then(() => Linking.getInitialURL()).then(take).catch(() => {}).then(look);
     const urls = Linking.addEventListener('url', ({url}) => { take(url); look(); }), app = AppState.addEventListener('change', look);
     return () => { stopped = true; clearTimeout(timer); urls.remove(); app.remove(); };
   }, [at]);
+  useEffect(() => { wake.current?.(); }, [view.screen]);   // a new state is looked at now, not when the slow clock comes round
 
   const connect = () => setPage('steps'), leave = () => { setPage(''); at.cancel(); };
   const untold = view.telling ? 'Our server does not know yet that this phone is disconnected. Jobadabra tells it as soon as there is a connection.' : '';
   if (page === 'example') return <Example close={() => setPage('')} openForm={openForm} />;
-  if (page === 'steps') return <Steps back={leave} />;
+  const scan = () => mayScan().catch(() => false).then(may => setPage(may ? 'scan' : 'no-camera'));
+  if (page === 'scan') return <Scan close={connect} onCode={text => { if (at.take(text)) setPage(''); }} />;
+  if (page === 'no-camera') return (
+    <Message icon="bang-circle" title="Jobadabra may not use the camera" text="Allow it in Settings. Or open the iPhone’s own Camera and point it at the code: that works too.">
+      <Act text="Open Settings" main onPress={() => Linking.openSettings().catch(() => {})} /><Act text="Back" onPress={connect} /></Message>);
+  if (page === 'steps') return <Steps back={leave} scan={scan} />;
   if (page === 'leave' && view.screen === 'connected') return (
     <Message icon="key" title="Disconnect this phone?" text="Your lists and their key are deleted from this phone now. To see them here again, connect it again.">
       <Act text="Disconnect" main onPress={() => { setPage(''); at.disconnect(); }} /><Act text="Keep it connected" onPress={() => setPage('')} /></Message>);
