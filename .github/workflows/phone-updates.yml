@@ -47,9 +47,12 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}   # through env, never inlined in the script
         run: |
           eas="$RUNNER_TEMP/eas/node_modules/.bin/eas"; runtime() { jq -r '[.. | objects | .runtimeVersion? // empty] | first // empty' "$1"; }
-          "$eas" update:list --branch preview --platform ios --limit 1 --json --non-interactive > "$RUNNER_TEMP/before.json" || echo '{}' > "$RUNNER_TEMP/before.json"   # the first time there is no such branch
+          # A failed read is told apart from a first publish (no update yet): it no longer reads as "native parts changed".
+          listed=yes; "$eas" update:list --branch preview --platform ios --limit 1 --json --non-interactive > "$RUNNER_TEMP/before.json" 2> "$RUNNER_TEMP/before.err" || { listed=no; echo '{}' > "$RUNNER_TEMP/before.json"; }
           "$eas" update --channel preview --environment preview --platform ios --message "$(printf '%s' "$MESSAGE" | head -n 1 | cut -c1-200)" --json --non-interactive > "$RUNNER_TEMP/after.json"
           before="$(runtime "$RUNNER_TEMP/before.json")"; after="$(runtime "$RUNNER_TEMP/after.json")"
           [ -n "$after" ] || { echo "Expo named no runtime version for this update." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          # It compares with the last update, not with the build on a phone: a phone whose build is older than the last update was already told so then.
           if [ "$before" = "$after" ]; then echo "Published. The phone loads it at its next start and uses it at the one after." >> "$GITHUB_STEP_SUMMARY"
-          else echo "**Needs a new install by cable**: this merge changed native parts, so phones with an older build do not get it." >> "$GITHUB_STEP_SUMMARY"; fi
+          elif [ "$listed" = no ] && ! grep -qi 'no.*branch\|not found\|does not exist' "$RUNNER_TEMP/before.err"; then echo "Published, but the last update could not be read, so whether native parts changed is unknown: $(tail -n 1 "$RUNNER_TEMP/before.err")" >> "$GITHUB_STEP_SUMMARY"
+          else echo "**Needs a new install by cable**: native parts changed since the last update, so phones with an older build do not get it." >> "$GITHUB_STEP_SUMMARY"; fi

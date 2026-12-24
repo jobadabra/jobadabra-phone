@@ -37,15 +37,15 @@ function Screen({mark, title, text, children}) {
   );
 }
 /** Which version runs, and from two days before it that a 7-day build ends. */
-function Build() {
+function Build({onLayout}) {
   const ends = endLine(signedUntil());
-  return <SafeAreaView edges={['bottom']} style={styles.build}>{ends ? <Text style={styles.ends}>{ends}</Text> : null}<Text style={styles.version}>{versionLine(app.expo.version, Updates)}</Text></SafeAreaView>;
+  return <SafeAreaView edges={['bottom']} style={styles.build} onLayout={onLayout}>{ends ? <Text style={styles.ends}>{ends}</Text> : null}<Text style={styles.version}>{versionLine(app.expo.version, Updates)}</Text></SafeAreaView>;
 }
 const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], limit: ['#ffb224', '200 MB used. To go on, close and open again'], ended: ['#93a1b0', 'No longer using your mobile data'], without: ['#93a1b0', 'Not using your mobile data']};
 
 /** `onScreen(name)`: told each screen it goes to, so the shell knows when the form is in front. `behind`: other screens cover it now, so nothing may open or connect by itself. */
 export default function FormFlow({onScreen, behind = false}) {
-  const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false);
+  const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false), [footer, setFooter] = useState(0);
   const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null), covered = useRef(behind);
   useEffect(() => { covered.current = behind; }, [behind]);
   const go = useCallback(name => { setScreen(name); onScreen?.(name); }, [onScreen]);
@@ -99,7 +99,8 @@ export default function FormFlow({onScreen, behind = false}) {
   const SCREENS = {
     wait: () => <SafeAreaView style={styles.screen}><ActivityIndicator color="#ffb224" size="large" /><Text style={[styles.text, styles.middle]}>Opening your form…</Text></SafeAreaView>,
     home: () => <Screen title="Check your forms on this phone" text="When a form waits for you, we e-mail you a link. Open it on this phone and choose “Open in the Jobadabra app”.">
-      {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}<Build /></Screen>,
+      {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}
+      <View style={{height: footer}} /><Build onLayout={event => setFooter(Math.ceil(event.nativeEvent.layout.height))} /></Screen>,   // the spacer keeps the footer's measured room below the buttons: a long expiry line or large text never covers them
     ready: () => <Screen title="Your form is ready to check" text="While it is open here, the employer’s site is reached through this phone’s mobile data. That counts towards your data plan. Nothing is sent until you press Send.">
       <Button text="Open the form" onPress={() => show(false)} /></Screen>,
     'no-data': () => <Screen mark="!" title="Mobile data is not available" text="Turn it on in Settings, or move to where you have a signal. Wi-Fi can stay on.">
