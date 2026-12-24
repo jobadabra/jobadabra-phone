@@ -21,7 +21,8 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 | Sockets that use mobile data only | `modules/mobile-socket/` |
 
 - Tests: `npm test`.
-- Put it on an iPhone (Xcode, the phone on a cable with Developer Mode on): `APPLE_TEAM=<team id> npm run phone`. A free Apple account's build works for 7 days. Expo Go cannot run it: it has its own native module.
+- Put it on an iPhone (Xcode, the phone on a cable with Developer Mode on): `APPLE_TEAM=<team id> npm run phone`. A free Apple account's build works for 7 days; from two days before its end the start screen says so. Expo Go cannot run it: it has its own native module.
+- After that, every merge to `main` updates that phone by itself (`.github/workflows/phone-updates.yml`): it loads the update at a start and uses it at the next one. A merge that changes native parts needs a new install by cable; the run's summary says so. Updates are not signed on Expo's free plan: they must be, or come from our own server, before anyone but the owner gets the app (`app.config.js`).
 - The three new screens are only in an example build: `EXPO_PUBLIC_EXAMPLE=1 APPLE_TEAM=<team id> npm run phone`. A press on the line under a screen's title shows its next state: list, empty, loading, offline. A normal build shows the form only.
 - Connecting needs our site's `PHONE_COPY` and the desktop app's side. The steps, byte for byte: `lib/pair.mjs` and jobadabra-web `docs/superpowers/specs/2026-12-24-phone-copy-design.md`. The made-up pair in `test/connect.test.mjs` is the check for both apps.
 - `assets/icons/` are the desktop's icons (jobadabra `desktop/renderer/icons.js`) as pictures at 1x, 2x and 3x, coloured by `screens/theme.js`.

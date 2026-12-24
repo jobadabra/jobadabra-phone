@@ -2,6 +2,8 @@
   "expo": {
     "name": "Jobadabra",
     "slug": "jobadabra-phone",
+    "owner": "garryone",
+    "extra": {"eas": {"projectId": "2b370a4c-c290-45aa-af12-01c9b1811124"}},
     "scheme": "jobadabra-form",
     "version": "0.1.0",
     "orientation": "portrait",

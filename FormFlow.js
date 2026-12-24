@@ -7,9 +7,13 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {activateKeepAwakeAsync, deactivateKeepAwake} from 'expo-keep-awake';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
+import * as Updates from 'expo-updates';
 import {WebView} from 'react-native-webview';
+import app from './app.json';
+import {signedUntil} from './modules/app-build';
 import {openSocket} from './modules/mobile-socket';
 import {startRelay} from './lib/relay.mjs';
+import {endLine, versionLine} from './lib/build.mjs';
 import {afterAsking} from './lib/front.mjs';
 import {SITE, ask, secretOf} from './lib/site.mjs';
 
@@ -31,6 +35,11 @@ function Screen({mark, title, text, children}) {
       {children}
     </SafeAreaView>
   );
+}
+/** Which version runs, and from two days before it that a 7-day build ends. */
+function Build() {
+  const ends = endLine(signedUntil());
+  return <SafeAreaView edges={['bottom']} style={styles.build}>{ends ? <Text style={styles.ends}>{ends}</Text> : null}<Text style={styles.version}>{versionLine(app.expo.version, Updates)}</Text></SafeAreaView>;
 }
 const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], limit: ['#ffb224', '200 MB used. To go on, close and open again'], ended: ['#93a1b0', 'No longer using your mobile data'], without: ['#93a1b0', 'Not using your mobile data']};
 
@@ -90,7 +99,7 @@ export default function FormFlow({onScreen, behind = false}) {
   const SCREENS = {
     wait: () => <SafeAreaView style={styles.screen}><ActivityIndicator color="#ffb224" size="large" /><Text style={[styles.text, styles.middle]}>Opening your form…</Text></SafeAreaView>,
     home: () => <Screen title="Check your forms on this phone" text="When a form waits for you, we e-mail you a link. Open it on this phone and choose “Open in the Jobadabra app”.">
-      {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}</Screen>,
+      {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}<Build /></Screen>,
     ready: () => <Screen title="Your form is ready to check" text="While it is open here, the employer’s site is reached through this phone’s mobile data. That counts towards your data plan. Nothing is sent until you press Send.">
       <Button text="Open the form" onPress={() => show(false)} /></Screen>,
     'no-data': () => <Screen mark="!" title="Mobile data is not available" text="Turn it on in Settings, or move to where you have a signal. Wi-Fi can stay on.">
@@ -131,6 +140,9 @@ const styles = StyleSheet.create({
   lineText: {color: '#e8ecf0'},
   pressed: {opacity: 0.7},
   note: {color: '#93a1b0', fontSize: 14, lineHeight: 20, textAlign: 'center'},
+  build: {position: 'absolute', left: 28, right: 28, bottom: 12, gap: 8},
+  ends: {color: '#ffb224', fontSize: 14, lineHeight: 20, textAlign: 'center'},
+  version: {color: '#93a1b0', fontSize: 13, lineHeight: 18, textAlign: 'center'},
   strip: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#1f2b38'},
   dot: {width: 8, height: 8, borderRadius: 4},
   stripText: {flex: 1, color: '#93a1b0', fontSize: 14, fontVariant: ['tabular-nums']},
