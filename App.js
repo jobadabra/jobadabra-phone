@@ -16,6 +16,7 @@ import {SITE, ask, secretOf} from './lib/site.mjs';
 const PAGE = `${SITE}/ready-form`, HOST = SITE.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
 const PROBE = SITE.startsWith('https:') ? HOST : 'www.jobadabra.top';   // a test build's own server is not on the internet
 const net = () => new WebSocket(`${SITE.replace(/^http/, 'ws')}/api/ready/phone/net`, null, {headers: {Origin: SITE}});
+const hasEnded = async () => { const reply = await ask('form'); return reply.status === 410 || (reply.status === 200 && reply.form?.held === false); };
 const hasMobileData = () => openSocket(PROBE, 443).then(socket => { socket.close(); return true; }, () => false);
 
 function Button({text, onPress, line}) {
@@ -31,34 +32,48 @@ function Screen({mark, title, text, children}) {
     </SafeAreaView>
   );
 }
-const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], without: ['#93a1b0', 'Not using your mobile data']};
+const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], limit: ['#ffb224', '200 MB used. To go on, close and open again'], ended: ['#93a1b0', 'No longer using your mobile data'], without: ['#93a1b0', 'Not using your mobile data']};
 
 export default function App() {
   const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false);
-  const link = useRef(''), relay = useRef(null), at = useRef('wait');
-  const go = useCallback(name => { at.current = name; setScreen(name); }, []);
+  const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null);
+  const go = useCallback(name => setScreen(name), []);
   const stop = useCallback(() => { relay.current?.stop(); relay.current = null; }, []);
 
   // -> the form with the phone's mobile data behind it. A kept form opened earlier has no link any more: its cookie opens it.
+  // `turn`: a link that arrives while this waits starts over, and what was under way then changes nothing more.
   const show = useCallback(async without => {
+    const mine = ++turn.current, old = () => mine !== turn.current;
     go('wait');
-    if (!without && !await hasMobileData()) return go('no-data');
+    const reached = without || await hasMobileData();
+    if (old()) return undefined;
+    if (!reached) return go('no-data');
     if (link.current) {
       const reply = await ask('open', {link: link.current});
-      if (reply.status !== 200) return go(reply.status === 410 ? 'ended' : 'offline');
+      if (old()) return undefined;
+      if (reply.status !== 200) return go({0: 'offline', 410: 'ended'}[reply.status] || 'refused');
       link.current = '';
     }
     stop();
     if (without) setData({state: 'without', bytes: 0});
     else {
-      relay.current = startRelay({connect: net, openSocket, onChange: setData});
-      if (!await relay.current.ready) { stop(); return go('no-relay'); }
+      relay.current = startRelay({connect: net, openSocket, onChange: setData, hasEnded});
+      const connected = await relay.current.ready;
+      if (old()) return undefined;
+      if (!connected) { stop(); return go('no-relay'); }
     }
     return go('form');
   }, [go, stop]);
 
-  const take = useCallback(url => { const secret = secretOf(url); if (secret) { stop(); link.current = secret; go('ready'); } return !!secret; }, [go, stop]);
-  const resume = useCallback(async () => { const reply = await ask('form'); return reply.status === 200 && reply.form?.held ? show(false) : go(reply.status === 0 ? 'offline' : (setClosed(false), 'home')); }, [go, show]);
+  const take = useCallback(url => { const secret = secretOf(url); if (secret) { turn.current++; stop(); link.current = secret; go('ready'); } return !!secret; }, [go, stop]);
+  const resume = useCallback(async () => {
+    const mine = ++turn.current, reply = await ask('form');
+    if (mine !== turn.current) return undefined;
+    if (reply.status === 200 && reply.form?.held) return show(false);
+    if (reply.status === 0 || reply.status >= 500) return go(reply.status ? 'refused' : 'offline');
+    setClosed(false);
+    return go('home');
+  }, [go, show]);
 
   useEffect(() => {
     Linking.getInitialURL().then(url => { if (!take(url)) resume(); });
@@ -81,15 +96,16 @@ export default function App() {
     'no-relay': () => <Screen mark="!" title="Your mobile data did not connect" text="Our server did not take the connection. Your answers are kept.">
       <Button text="Try again" onPress={again} /><Button line text="Open without mobile data" onPress={() => show(true)} /></Screen>,
     offline: () => <Screen mark="!" title="No connection" text="Check your internet, then try again."><Button text="Try again" onPress={again} /></Screen>,
+    refused: () => <Screen mark="!" title="The form did not open" text="Our server could not open it just now. Nothing was sent. Try again in a few minutes."><Button text="Try again" onPress={again} /></Screen>,
     ended: () => <Screen mark="!" title="This link no longer works" text="It was opened somewhere else, or the form is no longer open. Open Jobadabra on your computer to finish this application."><Button line text="Close" onPress={() => { link.current = ''; go('home'); }} /></Screen>,
     form: () => (
       <View style={styles.fill}>
         <SafeAreaView edges={['top']} style={styles.strip}>
           <View style={[styles.dot, {backgroundColor: dot}]} />
-          <Text style={styles.stripText} numberOfLines={1}>{words}{data.state === 'on' ? ` · ${data.bytes < 1e5 ? 'under 0.1' : (data.bytes / 1e6).toFixed(1)} MB` : ''}</Text>
+          <Text style={styles.stripText} numberOfLines={1}>{words}{data.state === 'on' || data.state === 'lost' ? ` · ${data.bytes < 1e5 ? 'under 0.1' : (data.bytes / 1e6).toFixed(1)} MB` : ''}</Text>
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { stop(); setClosed(true); go('home'); }}><Text style={styles.close}>Close</Text></Pressable>
         </SafeAreaView>
-        <WebView style={styles.web} source={{uri: PAGE}} sharedCookiesEnabled originWhitelist={[SITE]} onShouldStartLoadWithRequest={({url}) => url === PAGE || url.startsWith(`${PAGE}#`)}
+        <WebView ref={web} onContentProcessDidTerminate={() => web.current?.reload()} style={styles.web} source={{uri: PAGE}} sharedCookiesEnabled originWhitelist={[SITE]} onShouldStartLoadWithRequest={({url}) => url === PAGE || url.startsWith(`${PAGE}#`)}
           bounces={false} allowsLinkPreview={false} contentInsetAdjustmentBehavior="never" keyboardDisplayRequiresUserAction={false} />
       </View>
     ),

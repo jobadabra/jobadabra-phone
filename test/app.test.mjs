@@ -13,8 +13,8 @@ const asks = (id, host, port = 443) => frame(OPEN, id, text(JSON.stringify({host
 const socketAt = (remoteAddress, closed = []) => async host => { let told = false; return {remoteAddress, read: async () => (told ? new Promise(() => {}) : (told = true, text('hello'))), write: async () => {}, finish() {}, close: () => closed.push(host)}; };
 
 test('only public web addresses, by name, by number and by where the name really led', async () => {
-  for (const ip of ['127.0.0.1', '10.0.0.4', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '::1', 'fe80::1%en0', 'fd00::1', '::ffff:10.0.0.1', '', undefined]) assert.equal(isPublicAddress(ip), false, String(ip));
-  for (const ip of ['1.1.1.1', '172.32.0.1', '2606:4700::1111']) assert.equal(isPublicAddress(ip), true, ip);
+  for (const ip of ['127.0.0.1', '10.0.0.4', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '::1', 'fe80::1%en0', 'fd00::1', '::ffff:10.0.0.1', '64:ff9b::10.0.0.1', '64:ff9b::a00:1', '64:ff9b::1', '', undefined]) assert.equal(isPublicAddress(ip), false, String(ip));
+  for (const ip of ['1.1.1.1', '172.32.0.1', '2606:4700::1111', '64:ff9b::1.1.1.1', '64:ff9b::101:101']) assert.equal(isPublicAddress(ip), true, ip);
   for (const [host, port] of [['jobs.example.com', 22], ['localhost', 80], ['printer.local', 80], ['192.168.1.1', 80], ['router', 443], ['[::1]', 443]]) assert.notEqual(refusal(host, port), '', host);
   const sent = [], closed = [], phone = phoneEnd({send: bytes => sent.push(parse(bytes)), openSocket: socketAt('192.168.1.1', closed)});
   phone.receive(asks(1, 'inside.example.com')); await settle();
@@ -30,9 +30,9 @@ test('past its data limit the phone carries and opens nothing more', async () =>
 });
 
 /** The relay with made-up connections and timers. */
-function relay() {
+function relay(more = {}) {
   const made = [], told = [], timers = [], closed = [];
-  const run = startRelay({openSocket: socketAt('1.1.1.1', closed), onChange: each => told.push(each), wait: (act, ms) => { const timer = {act, ms}; timers.push(timer); return timer; }, stopWait: timer => { if (timer) timer.act = () => {}; },
+  const run = startRelay({...more, openSocket: socketAt('1.1.1.1', closed), onChange: each => told.push(each), wait: (act, ms) => { const timer = {act, ms}; timers.push(timer); return timer; }, stopWait: timer => { if (timer) timer.act = () => {}; },
     connect: () => { const ws = {readyState: 0, sent: [], send: data => ws.sent.push(data), close: () => { ws.readyState = 3; ws.onclose?.(); }, up: () => { ws.readyState = 1; ws.onopen(); }}; made.push(ws); return ws; }});
   return {run, made, told, timers, closed};
 }
@@ -52,6 +52,27 @@ test('a dropped connection is made again and the data already carried stays coun
   never.timers[0].act();
   assert.equal(await never.run.ready, false);
   never.run.stop();
+});
+
+test('a form that was sent or closed ends the phone\'s part; a server that only stumbles does not', async () => {
+  for (const [ended, states, connections] of [[true, ['lost', 'lost', 'ended'], 3], [false, ['lost', 'lost', 'lost'], 4]]) {
+    const {run, made, told, timers} = relay({hasEnded: async () => ended});
+    made[0].up(); await settle(); told.length = 0;
+    for (let i = 0; i < 3; i++) { made.at(-1).close(); if (i < 2) timers.at(-1).act(); }
+    await settle(); timers.at(-1).act();
+    assert.deepEqual([told.map(each => each.state).filter((state, i) => i < 2 || i === told.length - 1), made.length], [states, connections]);
+    run.stop();
+  }
+});
+
+test('the data limit counts over every connection of one opening, and says when it is reached', async () => {
+  const {run, made, told, timers} = relay({limitBytes: 8});
+  made[0].up(); made[0].onmessage({data: asks(1, 'a.example.com')}); await settle();
+  assert.deepEqual(told.at(-1), {state: 'on', bytes: 5});
+  made[0].close(); timers.at(-1).act(); made[1].up();
+  made[1].onmessage({data: asks(1, 'a.example.com')}); await settle();
+  assert.deepEqual(told.at(-1), {state: 'limit', bytes: 10});
+  run.stop();
 });
 
 test('once its form is closed the phone carries nothing and never connects again', async () => {
