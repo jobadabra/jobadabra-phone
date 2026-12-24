@@ -75,6 +75,21 @@ test('the data limit counts over every connection of one opening, and says when 
   run.stop();
 });
 
+test('a connection that died without a close is found and made again; one that answers is kept', async () => {
+  const {run, made, told, timers} = relay();
+  made[0].up();
+  run.wake();
+  assert.equal(made[0].sent.at(-1), 'ping');
+  made[0].onmessage({data: 'pong'}); timers.at(-1).act();
+  assert.deepEqual([made.length, told.at(-1).state], [1, 'on'], 'it answered');
+  made[0].close = () => {};   // iOS: no close event ever comes
+  run.wake(); timers.at(-1).act();
+  assert.equal(told.at(-1).state, 'lost');
+  timers.at(-1).act();
+  assert.equal(made.length, 2);
+  run.stop();
+});
+
 test('once its form is closed the phone carries nothing and never connects again', async () => {
   const {run, made, told, timers, closed} = relay();
   made[0].up(); made[0].onmessage({data: asks(1, 'a.example.com')}); await settle();

@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/.."
 : "${APPLE_TEAM:?say which Apple team signs, e.g. APPLE_TEAM=ABCDE12345 tools/phone.sh}"
 [ -d node_modules ] || { echo "Run npm ci here first."; exit 1; }
-phone=$(xcrun devicectl list devices 2>/dev/null | grep -i connected | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
+phone=$(xcrun devicectl list devices 2>/dev/null | grep -E ' (connected|available)' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)
 [ -n "$phone" ] || { echo "No iPhone is connected (cable, unlocked, trusted)."; exit 1; }
 out=${BUILD_DIR:-${TMPDIR:-/tmp}/jobadabra-phone}; log="$out.log"
 npx expo prebuild -p ios --no-install
