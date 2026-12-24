@@ -1,11 +1,31 @@
-// Jobadabra on the iPhone: the shell around the app's screens. Today it holds one, the form (FormFlow.js).
-import {StyleSheet} from 'react-native';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
+// Jobadabra on the iPhone: the shell around the app's screens. A normal build holds one, the form (FormFlow.js).
+// A build made with EXPO_PUBLIC_EXAMPLE=1 also holds Focus, Jobs and Applying (screens/Home.js) with made-up jobs, to try them on a phone.
+// Invariant: the form stays mounted, so a link is always heard, and it is always in front while it is open: its connection never runs behind another screen.
+import {useCallback, useState} from 'react';
+import {Pressable, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import FormFlow from './FormFlow';
+import {canLeave, formInFront} from './lib/front.mjs';
+import Home from './screens/Home';
+import {Icon} from './screens/icons';
+import {useTheme} from './screens/theme';
+
+const EXAMPLE = process.env.EXPO_PUBLIC_EXAMPLE === '1';
 
 export default function App() {
-  return <SafeAreaProvider style={styles.fill}><StatusBar style="light" /><FormFlow /></SafeAreaProvider>;
+  const {dark} = useTheme(), [front, setFront] = useState(!EXAMPLE), [screen, setScreen] = useState('wait');
+  const onScreen = useCallback(name => { if (EXAMPLE) { setScreen(name); setFront(was => formInFront(was, name)); } }, []);
+  return (
+    <SafeAreaProvider style={styles.fill}>
+      <StatusBar style={front || dark ? 'light' : 'dark'} />
+      <View style={front ? styles.fill : styles.away}>
+        <FormFlow onScreen={onScreen} behind={!front} />
+        {EXAMPLE && canLeave(screen) ? <SafeAreaView edges={['top']} style={styles.back}><Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => setFront(false)} style={styles.backButton}><Icon name="chevron" color="#ffb224" size={24} style={styles.flip} /></Pressable></SafeAreaView> : null}
+      </View>
+      {EXAMPLE ? <View style={front ? styles.away : styles.fill}><Home openForm={() => setFront(true)} /></View> : null}
+    </SafeAreaProvider>
+  );
 }
 
-const styles = StyleSheet.create({fill: {flex: 1, backgroundColor: '#0b1016'}});
+const styles = StyleSheet.create({fill: {flex: 1, backgroundColor: '#0b1016'}, away: {display: 'none'}, back: {position: 'absolute', top: 0, left: 8}, backButton: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'}, flip: {transform: [{rotate: '180deg'}]}});

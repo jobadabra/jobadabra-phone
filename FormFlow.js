@@ -10,6 +10,7 @@ import * as Linking from 'expo-linking';
 import {WebView} from 'react-native-webview';
 import {openSocket} from './modules/mobile-socket';
 import {startRelay} from './lib/relay.mjs';
+import {afterAsking} from './lib/front.mjs';
 import {SITE, ask, secretOf} from './lib/site.mjs';
 
 const PAGE = `${SITE}/ready-form`, HOST = SITE.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
@@ -33,10 +34,12 @@ function Screen({mark, title, text, children}) {
 }
 const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], limit: ['#ffb224', '200 MB used. To go on, close and open again'], ended: ['#93a1b0', 'No longer using your mobile data'], without: ['#93a1b0', 'Not using your mobile data']};
 
-export default function FormFlow() {
+/** `onScreen(name)`: told each screen it goes to, so the shell knows when the form is in front. `behind`: other screens cover it now, so nothing may open or connect by itself. */
+export default function FormFlow({onScreen, behind = false}) {
   const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false);
-  const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null);
-  const go = useCallback(name => setScreen(name), []);
+  const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null), covered = useRef(behind);
+  useEffect(() => { covered.current = behind; }, [behind]);
+  const go = useCallback(name => { setScreen(name); onScreen?.(name); }, [onScreen]);
   const stop = useCallback(() => { relay.current?.stop(); relay.current = null; }, []);
 
   // -> the form with the phone's mobile data behind it. A kept form opened earlier has no link any more: its cookie opens it.
@@ -68,10 +71,10 @@ export default function FormFlow() {
   const resume = useCallback(async () => {
     const mine = ++turn.current, reply = await ask('form');
     if (mine !== turn.current) return undefined;
-    if (reply.status === 200 && reply.form?.held) return show(false);
-    if (reply.status === 0 || reply.status >= 500) return go(reply.status ? 'refused' : 'offline');
-    setClosed(false);
-    return go('home');
+    const next = afterAsking(reply, covered.current);
+    if (next === 'open') return show(false);
+    if (next === 'waits' || next === 'home') setClosed(next === 'waits');   // waits: the start page, with "Open the form again"
+    return go(next === 'waits' ? 'home' : next);
   }, [go, show]);
 
   useEffect(() => {
