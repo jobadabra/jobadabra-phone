@@ -1,0 +1,46 @@
+name: CI · Review notes
+# The low Claude review notes left on this repo's merged pull requests, fixed by ONE Claude run in ONE pull request (owner, 24 Dec 2026, via coordinator 27: "let's make sure we fix automaticall
+#   the small review notes on this new repo, as well").
+# This repo's caller of the org's one copy (jobadabra/jobadabra .github/workflows/review-notes-shared.yml, the same shape as jobadabra-web's review-notes.yml): the schedule, where counting starts,
+#   and the paths only this repo has to wall off. At 10 notes, or once a day with at least one; never a second PR while one is open; the owner merges by hand. The owner's Claude plan only, never an
+#   API key; both plans at their limit = tried again next time. Dry run: dispatch with dry=true (counts and lists, no AI).
+on:
+  schedule:
+    - cron: '41 2-22/4 * * *'   # 30 minutes after jobadabra-web's run and 2 hours after the public repo's, so the runs do not spend the plan at once
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Only count and list the notes: no AI, no pull request'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: review-notes
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    permissions:   # the most any step may have; each job of the shared file takes less
+      contents: write
+      pull-requests: write
+      actions: read
+    uses: jobadabra/jobadabra/.github/workflows/review-notes-shared.yml@main
+    with:
+      dry: ${{ inputs.dry == true }}
+      since_pr: '7'   # merged 24 Dec 2026 08:55 UTC: its note and #8's three are counted (merged at or after it)
+      # Beside the shared walls (workflows, agent rules, review tools, guards, dependencies, anything named secret/keychain/credential/token): the native code (the key store that locks the phone
+      #   to the computer, the cellular socket, the build identity), the pairing and build libraries, what sets the Expo project and the update channel the phone-updates job publishes to with
+      #   its EXPO_TOKEN, the phone script, and the tests of those. One regular expression a line.
+      walls: |
+        ^modules/[^/]+/ios/
+        ^modules/(phone-keys|app-build)/
+        ^lib/(pair|build|connection)\.mjs$
+        ^(app\.json|app\.config\.js|eas\.json)$
+        ^tools/phone\.sh$
+        ^test/(build|connect)\.test\.mjs$
+    secrets:   # the three it needs, not `inherit`
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN_2: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_2 }}
+      CI_APP_PRIVATE_KEY: ${{ secrets.CI_APP_PRIVATE_KEY }}
