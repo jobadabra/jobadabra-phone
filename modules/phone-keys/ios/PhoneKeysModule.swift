@@ -41,10 +41,11 @@ public class PhoneKeysModule: Module {
     }
 
     // Opens the copy's key, which the computer (`hello`, its public key) locked for this phone, and keeps it. `about` says which phone and which key the lock is for: another one's does not open.
-    AsyncFunction("takeLock") { (name: String, hello: Data, lock: Data, about: String) in
+    // `code`: the secret of the code this phone scanned. Without it no lock can be made that opens here, so only the computer that showed the code can allow this phone.
+    AsyncFunction("takeLock") { (name: String, hello: Data, lock: Data, about: String, code: Data) in
       guard let raw = try self.store.read("agree.\(name)") else { throw NoSuchKey() }
       let shared = try P256.KeyAgreement.PrivateKey(rawRepresentation: raw).sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(x963Representation: hello))
-      let key = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: Data(), sharedInfo: Data(about.utf8), outputByteCount: 32)
+      let key = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: code, sharedInfo: Data(about.utf8), outputByteCount: 32)
       let opened = try AES.GCM.open(AES.GCM.SealedBox(combined: lock), using: key, authenticating: Data(about.utf8))
       guard opened.count == 32 else { throw NoSuchKey() }
       try self.store.write("copy.\(name)", opened)

@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = 'PhoneKeys'
   s.version = '0.1.0'
-  s.summary = 'The phone's keys, in the Keychain'
+  s.summary = 'Keys of this phone, in the Keychain'
   s.license = 'UNLICENSED'
   s.author = 'Jobadabra'
   s.homepage = 'https://www.jobadabra.top'

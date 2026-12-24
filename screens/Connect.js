@@ -99,9 +99,8 @@ export default function Connect({openForm, onLink, start}) {
     const look = async () => {
       if (running || stopped || AppState.currentState !== 'active') return;
       running = true; clearTimeout(timer);
-      if (['loading', 'locked'].includes(at.view().screen)) await at.load();
-      const wait = await at.tick();
-      running = false;
+      let wait = 2000;
+      try { if (['loading', 'locked'].includes(at.view().screen)) await at.load(); wait = await at.tick(); } finally { running = false; }
       if (!stopped) timer = setTimeout(look, wait);
     };
     wake.current = look;

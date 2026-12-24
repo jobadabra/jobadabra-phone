@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = 'CodeScanner'
   s.version = '0.1.0'
-  s.summary = 'Reads the computer's code with the camera'
+  s.summary = 'Reads the QR code on the computer with the camera'
   s.license = 'UNLICENSED'
   s.author = 'Jobadabra'
   s.homepage = 'https://www.jobadabra.top'

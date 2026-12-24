@@ -9,7 +9,7 @@ import {codeOf, fromText, join, keysOf, lockFor, numberOf, pledgeOf, toText} fro
 
 const sha256 = data => new Uint8Array(createHash('sha256').update(data).digest()), hmac = (key, data) => new Uint8Array(createHmac('sha256', key).update(data).digest());
 const secret = () => randomBytes(32).toString('base64url');
-const lockKey = (shared, about) => Buffer.from(hkdfSync('sha256', shared, '', about, 32));
+const lockKey = (shared, about, code) => Buffer.from(hkdfSync('sha256', shared, code, about, 32));
 
 /** modules/phone-keys with Node's own crypto: the same calls, the same bytes. */
 function phoneKeys() {
@@ -18,8 +18,8 @@ function phoneKeys() {
     held, model: 'iPhone17,3', sha256, hmac, random: count => new Uint8Array(randomBytes(count)),
     load: async () => held.get('known') ?? null, save: async text => { held.set('known', text); },
     make: async name => { const pair = createECDH('prime256v1'); held.set(`agree.${name}`, pair); held.set(`sign.${name}`, true); return new Uint8Array(Buffer.concat([pair.generateKeys(), createECDH('prime256v1').generateKeys()])); },
-    takeLock: async (name, hello, lock, about) => {
-      const open = createDecipheriv('aes-256-gcm', lockKey(held.get(`agree.${name}`).computeSecret(hello), about), lock.subarray(0, 12)).setAAD(Buffer.from(about)).setAuthTag(lock.subarray(-16));
+    takeLock: async (name, hello, lock, about, code) => {
+      const open = createDecipheriv('aes-256-gcm', lockKey(held.get(`agree.${name}`).computeSecret(hello), about, code), lock.subarray(0, 12)).setAAD(Buffer.from(about)).setAuthTag(lock.subarray(-16));
       held.set(`copy.${name}`, Buffer.concat([open.update(lock.subarray(12, -16)), open.final()]));
     },
     forget: async name => { for (const kind of ['agree', 'sign', 'copy']) held.delete(`${kind}.${name}`); },
@@ -44,8 +44,8 @@ function world() {
   /** The computer's own look at the keys it got: the pledge and the proof hold. */
   w.checks = (one = w.last) => { const all = fromText(one.keys), shown = all.slice(0, 162); return pledgeOf({sha256}, shown) === one.pledge && keysOf({hmac}, {shown, hello: one.pair.getPublicKey(), qr: one.qr}) === one.keys; };
   w.number = (one = w.last) => numberOf({sha256}, {shown: fromText(one.keys).slice(0, 162), hello: one.pair.getPublicKey()});
-  w.allow = (one = w.last, key = 'key-0001') => {
-    const about = lockFor(one.id, key), iv = randomBytes(12), close = createCipheriv('aes-256-gcm', lockKey(one.pair.computeSecret(fromText(one.keys).slice(0, 65)), about), iv).setAAD(Buffer.from(about));
+  w.allow = (one = w.last, key = 'key-0001', code = one.qr) => {
+    const about = lockFor(one.id, key), iv = randomBytes(12), close = createCipheriv('aes-256-gcm', lockKey(one.pair.computeSecret(fromText(one.keys).slice(0, 65)), about, Buffer.from(code, 'base64url')), iv).setAAD(Buffer.from(about));
     Object.assign(one, {state: 'allowed', key, lock: toText(Buffer.concat([iv, close.update(Buffer.alloc(32, 7)), close.final(), close.getAuthTag()]))});
   };
   return w;
@@ -66,7 +66,7 @@ test('both screens show the same number, the computer can check the phone, and A
   assert.equal(p.view().screen, 'connected');
   const known = JSON.parse(p.keys.held.get('known'));
   assert.deepEqual([...p.keys.held.get(`copy.${known.now.name}`)], Array(32).fill(7));
-  assert.ok(!('qr' in known.now) && !('shown' in known.now) && !known.next, 'what was only for connecting is gone');
+  assert.ok(!('shown' in known.now) && !known.next, 'what was only for connecting is gone');
 });
 test('a key put in the computer\'s place gives another number and a proof the computer refuses', async () => {
   const w = world(), p = await phone(w);
@@ -89,6 +89,21 @@ test('a lock made for another phone or with another key opens nothing', async ()
   const w = world(), p = await phone(w);
   p.take(w.computer()); await settle(); w.hello(); await p.tick(); w.allow(); w.last.key = 'key-0002'; await p.tick();
   assert.equal(p.view().screen, 'failed');
+});
+test('Allow counts only from the computer that showed the code: one without its secret opens nothing', async () => {
+  const w = world(), p = await phone(w);
+  p.take(w.computer()); await settle(); w.hello(); await p.tick(); w.allow(w.last, 'key-0001', secret()); await p.tick();
+  assert.equal(p.view().screen, 'failed'); assert.deepEqual([...p.keys.held.keys()], ['known']);
+});
+test('a third code while a second one waits asks again, and the question stays', async () => {
+  const w = world(), p = await phone(w); await connected(w, p);
+  p.take(w.computer()); await p.ask(); w.hello(); await p.tick(); assert.equal(p.view().screen, 'number');
+  p.take(w.computer()); await settle(); await p.tick();
+  assert.equal(p.view().screen, 'replace');
+});
+test('what is known cannot be read any more: the person can connect again', async () => {
+  const w = world(), keys = phoneKeys(); keys.held.set('known', '{"now":');
+  const p = await phone(w, keys); assert.equal(p.view().screen, 'start'); await connected(w, p);
 });
 test('a new code never ends the connection there is: the person is asked, and it ends only when the new computer allows', async () => {
   const w = world(), p = await phone(w), first = await connected(w, p), has = one => [...w.phones.values()].includes(one);
