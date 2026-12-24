@@ -66,7 +66,7 @@ test('both screens show the same number, the computer can check the phone, and A
   assert.equal(p.view().screen, 'connected');
   const known = JSON.parse(p.keys.held.get('known'));
   assert.deepEqual([...p.keys.held.get(`copy.${known.now.name}`)], Array(32).fill(7));
-  assert.ok(!('shown' in known.now) && !known.next, 'what was only for connecting is gone');
+  assert.ok(!('qr' in known.now) && !('shown' in known.now) && !known.next, 'what was only for connecting is gone');
 });
 test('a key put in the computer\'s place gives another number and a proof the computer refuses', async () => {
   const w = world(), p = await phone(w);
@@ -102,8 +102,10 @@ test('a third code while a second one waits asks again, and the question stays',
   assert.equal(p.view().screen, 'replace');
 });
 test('what is known cannot be read any more: the person can connect again', async () => {
-  const w = world(), keys = phoneKeys(); keys.held.set('known', '{"now":');
-  const p = await phone(w, keys); assert.equal(p.view().screen, 'start'); await connected(w, p);
+  for (const text of ['{"now":', 'null', '"text"', '{}', '[]', '{"now":null,"leaving":3}']) {
+    const w = world(), keys = phoneKeys(); keys.held.set('known', text);
+    const p = await phone(w, keys); assert.equal(p.view().screen, 'start', text); await p.tick(); await connected(w, p);
+  }
 });
 test('a new code never ends the connection there is: the person is asked, and it ends only when the new computer allows', async () => {
   const w = world(), p = await phone(w), first = await connected(w, p), has = one => [...w.phones.values()].includes(one);

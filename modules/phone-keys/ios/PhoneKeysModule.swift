@@ -41,7 +41,7 @@ public class PhoneKeysModule: Module {
     }
 
     // Opens the copy's key, which the computer (`hello`, its public key) locked for this phone, and keeps it. `about` says which phone and which key the lock is for: another one's does not open.
-    // `code`: the secret of the code this phone scanned. Without it no lock can be made that opens here, so only the computer that showed the code can allow this phone.
+    // `code`: for the first lock, the secret of the code this phone scanned: only the computer that showed it can allow this phone. Empty for a later lock from the same computer key.
     AsyncFunction("takeLock") { (name: String, hello: Data, lock: Data, about: String, code: Data) in
       guard let raw = try self.store.read("agree.\(name)") else { throw NoSuchKey() }
       let shared = try P256.KeyAgreement.PrivateKey(rawRepresentation: raw).sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(x963Representation: hello))
