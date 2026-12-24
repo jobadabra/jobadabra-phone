@@ -11,9 +11,10 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 |---|---|
 | The app's shell | `App.js` |
 | Screens before and around the form | `FormFlow.js` |
-| Focus, Jobs and Applying, with made-up jobs (example build, or "See an example") | `screens/`, `lib/example.mjs`, `lib/lists.mjs` |
+| Focus, Jobs and Applying, from the computer's locked copy | `screens/`, `lib/copy.mjs`, `lib/lists.mjs` |
+| The same with made-up jobs (example build, or "See an example") | `lib/example.mjs` |
 | Connecting to the person's computer (off: `EXPO_PUBLIC_LISTS=1` builds only) | `screens/Connect.js`, `lib/connection.mjs`, `lib/pair.mjs` |
-| This phone's keys, in the Keychain | `modules/phone-keys/` |
+| This phone's keys, in the Keychain, and the locked copy in a protected file | `modules/phone-keys/`; its crypto against the computer's: `test/sealing/` |
 | The camera that reads the computer's code | `modules/code-scanner/` |
 | The link and the site's calls | `lib/site.mjs` |
 | The connection, made again after a drop | `lib/relay.mjs` |

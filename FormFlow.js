@@ -104,7 +104,7 @@ export default function FormFlow({onScreen, behind = false}) {
     onScreen?.('home');
     begin({first: () => Linking.getInitialURL(), take, resume: look, failed: () => go('home')});
     const urls = Linking.addEventListener('url', ({url}) => take(url)), app = AppState.addEventListener('change', state => { if (state === 'active') relay.current?.wake(); });
-    return () => { urls.remove(); app.remove(); stop(); };
+    return () => { turn.current++; urls.remove(); app.remove(); stop(); };   // the turn: a question still running behind the page ends too
   }, [take, look, stop, go, onScreen]);
   useEffect(() => { setSlow(false); if (screen !== 'wait') return undefined; const timer = setTimeout(() => setSlow(true), SLOW_MS); return () => clearTimeout(timer); }, [screen]);
   const leave = () => { turn.current++; stop(); setClosed(!link.current); go(link.current ? 'ready' : 'home'); };

@@ -1,14 +1,14 @@
-// The first screens of a phone that shows its computer's lists: connect, compare the number, connected, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
-// Until the three screens read the real copy, a connected phone shows only that it is connected.
+// The first screens of a phone that shows its computer's lists: connect, compare the number, the lists, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
 import {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
+import {freshLine} from '../lib/copy.mjs';
 import {SITE} from '../lib/site.mjs';
 import {CodeScanner, mayScan} from '../modules/code-scanner';
 import {keys} from '../modules/phone-keys';
-import Home from './Home';
+import Home, {Example} from './Home';
 import {Icon} from './icons';
 import {Button, Card, Muted, T, styles} from './parts';
 import {useTheme} from './theme';
@@ -43,7 +43,7 @@ function Steps({back, scan}) {
       </Pressable>
       <ScrollView contentContainerStyle={styles.list}>
         <T accessibilityRole="header" style={{fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4}}>Connect to your computer</T>
-        {step('1. On your computer', 'Open Jobadabra, then Settings, Connections, Connect a phone.')}
+        {step('1. On your computer', 'Open Jobadabra, then Settings, Connections, Connect a phone. No code there? Update Jobadabra on your computer first.')}
         {step('2. On this phone', 'Press Scan the code and point this phone at your computer.')}
         {step('3. Press Allow on your computer', 'First check that both show the same number.')}
       </ScrollView>
@@ -69,7 +69,7 @@ function Scan({close, onCode}) {
     </View>
   );
 }
-function Example({close, openForm}) {
+function ExamplePage({close, openForm}) {
   const c = useTheme();
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
@@ -79,7 +79,7 @@ function Example({close, openForm}) {
           <Pressable accessibilityRole="button" onPress={close} style={[styles.button, {borderColor: c.info}]}><T style={[styles.buttonText, {color: c.info}]}>Close</T></Pressable>
         </View>
       </SafeAreaView>
-      <Home openForm={openForm} under />
+      <Example openForm={openForm} under />
     </View>
   );
 }
@@ -112,7 +112,7 @@ export default function Connect({openForm, onLink, start}) {
 
   const connect = () => setPage('steps'), leave = () => { setPage(''); at.cancel(); };
   const untold = view.telling ? 'Our server does not know yet that this phone is disconnected. Jobadabra tells it as soon as there is a connection.' : '';
-  if (page === 'example') return <Example close={() => setPage('')} openForm={openForm} />;
+  if (page === 'example') return <ExamplePage close={() => setPage('')} openForm={openForm} />;
   const scan = () => mayScan().catch(() => false).then(may => setPage(may ? 'scan' : 'no-camera'));
   if (page === 'scan') return <Scan close={connect} onCode={text => { if (at.take(text)) setPage(''); }} />;
   if (page === 'no-camera') return (
@@ -122,6 +122,8 @@ export default function Connect({openForm, onLink, start}) {
   if (page === 'leave' && view.screen === 'connected') return (
     <Message icon="key" title="Disconnect this phone?" text="Your lists and their key are deleted from this phone now. To see them here again, connect it again.">
       <Act text="Disconnect" main onPress={() => { setPage(''); at.disconnect(); }} /><Act text="Keep it connected" onPress={() => setPage('')} /></Message>);
+  if (page === 'phone' && view.screen === 'connected') return (
+    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Back" main onPress={() => setPage('')} /><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
   const again = <Act text="How to connect" main onPress={connect} />, close = <Act text="Close" onPress={leave} />;
   const SCREENS = {
     loading: () => <Message title="Jobadabra" text="Opening…" busy />,
@@ -138,7 +140,10 @@ export default function Connect({openForm, onLink, start}) {
     'no-net': () => <Message icon="globe" title="No connection" text="Check your internet, then try again."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     refused: () => <Message icon="globe" title="That did not work just now" text="Our server could not take the request. Try again in a few minutes."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     stopped: () => <Message icon="key" title="This phone was disconnected" text="It was disconnected on your computer. Your lists are no longer on this phone.">{again}{close}</Message>,
-    connected: () => <Message icon="tick" title="Connected to your computer" text="This phone may open the locked copy of your lists." note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>,
+    'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
+    // Nothing is said about the person's jobs before the first copy opened: no lists is not the same as empty lists.
+    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={freshLine(view.made)} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
+      : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   return SCREENS[view.screen]();
 }

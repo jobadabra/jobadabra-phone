@@ -9,7 +9,7 @@ import {StatusBar} from 'expo-status-bar';
 import FormFlow from './FormFlow';
 import {canLeave, formInFront} from './lib/front.mjs';
 import Connect from './screens/Connect';
-import Home from './screens/Home';
+import {Example} from './screens/Home';
 import {Icon} from './screens/icons';
 import {useTheme} from './screens/theme';
 
@@ -26,7 +26,7 @@ export default function App() {
         <FormFlow onScreen={onScreen} behind={!front} />
         {MORE && canLeave(screen) ? <SafeAreaView edges={['top']} style={styles.back}><Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => setFront(false)} style={styles.backButton}><Icon name="chevron" color="#ffb224" size={24} style={styles.flip} /></Pressable></SafeAreaView> : null}
       </View>
-      {EXAMPLE ? <View style={front ? styles.away : styles.fill}><Home openForm={() => setFront(true)} /></View> : null}
+      {EXAMPLE ? <View style={front ? styles.away : styles.fill}><Example openForm={() => setFront(true)} /></View> : null}
       {LISTS ? <View style={front ? styles.away : styles.fill}><Connect openForm={() => setFront(true)} onLink={onLink} /></View> : null}
     </SafeAreaProvider>
   );
