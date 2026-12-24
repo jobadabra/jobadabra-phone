@@ -17,7 +17,8 @@ const STATES = ['list', 'empty', 'loading', 'offline'];
 const FRESH = {list: 'Updated just now', empty: 'Updated just now', loading: 'Loading…', offline: 'Updated Today 07:40'};
 const NO_STEPS = {filling: [], needs: [], ready: [], sent: []};
 
-export default function Home({openForm, start = {}}) {
+/** `under`: something above it already keeps clear of the top of the screen. */
+export default function Home({openForm, under = false, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [state, setState] = useState(start.state || 'list'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null);
   const [saved, setSaved] = useState(SAVED), [dismissed, setDismissed] = useState([]), [only, setOnly] = useState(false);
@@ -34,7 +35,7 @@ export default function Home({openForm, start = {}}) {
   };
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
-      <SafeAreaView edges={['top']} style={styles.grow}>
+      <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
         {open ? <Job job={open} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} save={save} dismiss={dismiss} decide={JOBS.some(job => job.id === open.id)} openPosting={() => Linking.openURL('https://example.com').catch(() => {})} /> : screens[tab]()}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
