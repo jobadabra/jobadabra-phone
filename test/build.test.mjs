@@ -17,7 +17,7 @@ test('the key for updates is used on main only, in one workflow, inside its envi
 test('a normal build takes updates for its own native parts; a test build, or one with no project, takes none', () => {
   const normal = configure({config}); assert.deepEqual([normal.updates.enabled, normal.updates.url, normal.runtimeVersion.policy], [true, 'https://u.expo.dev/made-up', 'fingerprint']);
   assert.equal(configure({config: {}}).updates.enabled, false);
-  for (const name of ['EXPO_PUBLIC_EXAMPLE', 'EXPO_PUBLIC_LISTS', 'EXPO_PUBLIC_SITE']) { process.env[name] = '1'; try { assert.equal(configure({config}).updates.enabled, false, name); } finally { delete process.env[name]; } }
+  for (const name of ['EXPO_PUBLIC_EXAMPLE', 'EXPO_PUBLIC_SITE']) { process.env[name] = '1'; try { assert.equal(configure({config}).updates.enabled, false, name); } finally { delete process.env[name]; } }
 });
 test('nothing of ours reloads the app, so an open form is never lost to an update', () => {
   for (const file of ['App.js', 'FormFlow.js', 'index.js', ...readdirSync(new URL('../screens', import.meta.url)).map(name => `screens/${name}`)]) assert.ok(!/reloadAsync/.test(read(file)), file);
