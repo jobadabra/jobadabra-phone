@@ -14,7 +14,7 @@ import {signedUntil} from './modules/app-build';
 import {openSocket} from './modules/mobile-socket';
 import {startRelay} from './lib/relay.mjs';
 import {endLine, versionLine} from './lib/build.mjs';
-import {afterAsking} from './lib/front.mjs';
+import {afterAsking, askBehind, begin} from './lib/front.mjs';
 import {SITE, ask, secretOf} from './lib/site.mjs';
 
 const PAGE = `${SITE}/ready-form`, HOST = SITE.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
@@ -36,6 +36,9 @@ function Screen({mark, title, text, children}) {
     </SafeAreaView>
   );
 }
+const born = Date.now(), log = step => console.log(`Jobadabra start: ${step}, ${((Date.now() - born) / 1000).toFixed(1)} s`);   // read over the cable when a start hangs: the step and the seconds, never an address or a key
+const SLOW_MS = 5000;
+
 /** Which version runs, and from two days before it that a 7-day build ends. */
 function Build({onLayout}) {
   const ends = endLine(signedUntil());
@@ -45,7 +48,7 @@ const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['
 
 /** `onScreen(name)`: told each screen it goes to, so the shell knows when the form is in front. `behind`: other screens cover it now, so nothing may open or connect by itself. */
 export default function FormFlow({onScreen, behind = false}) {
-  const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false), [footer, setFooter] = useState(0);
+  const [screen, setScreen] = useState('home'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false), [footer, setFooter] = useState(0), [slow, setSlow] = useState(false);
   const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null), covered = useRef(behind);
   useEffect(() => { covered.current = behind; }, [behind]);
   const go = useCallback(name => { setScreen(name); onScreen?.(name); }, [onScreen]);
@@ -78,7 +81,9 @@ export default function FormFlow({onScreen, behind = false}) {
 
   const take = useCallback(url => { const secret = secretOf(url); if (secret) { turn.current++; stop(); link.current = secret; go('ready'); } return !!secret; }, [go, stop]);
   const resume = useCallback(async () => {
-    const mine = ++turn.current, reply = await ask('form');
+    const mine = ++turn.current;
+    go('wait');
+    const reply = await ask('form');
     if (mine !== turn.current) return undefined;
     const next = afterAsking(reply, covered.current);
     if (next === 'open') return show(false);
@@ -86,18 +91,30 @@ export default function FormFlow({onScreen, behind = false}) {
     return go(next === 'waits' ? 'home' : next);
   }, [go, show]);
 
+  // At the start: the first page is there at once and never waits for the network; the question about a kept form runs behind it.
+  const look = useCallback(async () => {
+    const mine = ++turn.current, next = await askBehind({ask: () => ask('form'), old: () => mine !== turn.current, covered: () => covered.current, log});
+    if (next === 'open') return show(false);
+    if (next === 'waits') setClosed(true);
+    return undefined;
+  }, [show]);
+
   useEffect(() => {
-    Linking.getInitialURL().then(url => { if (!take(url)) resume(); });
+    log('first screen');
+    onScreen?.('home');
+    begin({first: () => Linking.getInitialURL(), take, resume: look, failed: () => go('home')});
     const urls = Linking.addEventListener('url', ({url}) => take(url)), app = AppState.addEventListener('change', state => { if (state === 'active') relay.current?.wake(); });
     return () => { urls.remove(); app.remove(); stop(); };
-  }, [take, resume, stop]);
+  }, [take, look, stop, go, onScreen]);
+  useEffect(() => { setSlow(false); if (screen !== 'wait') return undefined; const timer = setTimeout(() => setSlow(true), SLOW_MS); return () => clearTimeout(timer); }, [screen]);
+  const leave = () => { turn.current++; stop(); setClosed(!link.current); go(link.current ? 'ready' : 'home'); };
   useEffect(() => { if (screen === 'form') { activateKeepAwakeAsync().catch(() => {}); return () => { deactivateKeepAwake().catch(() => {}); }; } return undefined; }, [screen]);
 
   const paste = async () => setPasted(take(await Clipboard.getStringAsync()) ? '' : 'That is not a form link. Copy it from our e-mail, then try again.');
   const again = () => (link.current ? show(false) : resume());
   const [dot, words] = STRIP[data.state];
   const SCREENS = {
-    wait: () => <SafeAreaView style={styles.screen}><ActivityIndicator color="#ffb224" size="large" /><Text style={[styles.text, styles.middle]}>Opening your form…</Text></SafeAreaView>,
+    wait: () => <SafeAreaView style={styles.screen}><ActivityIndicator color="#ffb224" size="large" /><Text style={[styles.text, styles.middle]}>Opening your form…</Text>{slow ? <><Button line text="Close" onPress={leave} /><Build /></> : null}</SafeAreaView>,
     home: () => <Screen title="Check your forms on this phone" text="When a form waits for you, we e-mail you a link. Open it on this phone and choose “Open in the Jobadabra app”.">
       {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}
       <View style={{height: footer}} /><Build onLayout={event => setFooter(Math.ceil(event.nativeEvent.layout.height))} /></Screen>,   // the spacer keeps the footer's measured room below the buttons: a long expiry line or large text never covers them

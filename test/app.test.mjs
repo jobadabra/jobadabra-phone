@@ -1,11 +1,13 @@
 // Guard: safety, privacy — without it the iPhone app could open addresses inside a home or carrier network for our server's browser, go on carrying data after its form was closed, or take a link that is not ours.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {isPublicAddress, refusal} from '../lib/allowed.mjs';
 import {CLOSE, FAIL, OPEN, OPENED, frame, parse, text, untext} from '../lib/frames.mjs';
 import {phoneEnd} from '../lib/phone-end.mjs';
 import {startRelay} from '../lib/relay.mjs';
 import {ask, secretOf} from '../lib/site.mjs';
+import {askBehind, begin} from '../lib/front.mjs';
 
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const asks = (id, host, port = 443) => frame(OPEN, id, text(JSON.stringify({host, port})));
@@ -108,4 +110,29 @@ test('only our own links, and every call says it is our page', async () => {
   const calls = [], reply = await ask('open', {link: key}, async (url, options) => { calls.push([url, options.headers.Origin, options.method]); return {status: 410, json: async () => ({ok: false})}; });
   assert.deepEqual([calls, reply], [[['https://www.jobadabra.top/api/ready/phone/open', 'https://www.jobadabra.top', 'POST']], {ok: false, status: 410}]);
   assert.deepEqual(await ask('form', undefined, async () => { throw new Error('offline'); }), {status: 0});
+});
+
+test('a site that never answers is "no answer" after the limit, and the request is given up', async () => {
+  let given;
+  const reply = await ask('form', undefined, (url, {signal}) => { given = signal; return new Promise(() => {}); }, 5);
+  assert.deepEqual([reply, given.aborted], [{status: 0}, true]);
+});
+
+test('the start never waits and never breaks: no link, a link that cannot be read, a question that fails', async () => {
+  const run = async over => { const did = []; await begin({first: async () => null, take: url => { did.push(url); return !!url; }, resume: async () => did.push('asks'), failed: () => did.push('start page'), ...over}); return did; };
+  assert.deepEqual(await run({}), [null, 'asks']);
+  assert.deepEqual(await run({first: async () => 'link'}), ['link']);
+  for (const first of [() => { throw new Error('x'); }, async () => { throw new Error('x'); }]) assert.deepEqual(await run({first}), [null, 'asks']);
+  assert.deepEqual(await run({resume: async () => { throw new Error('x'); }}), [null, 'start page']);
+  assert.match(readFileSync(new URL('../FormFlow.js', import.meta.url), 'utf8'), /useState\('home'\)/, 'the first page is there before anything is asked');
+});
+
+test('behind the start page: asked again with pauses until it answers; only a first answer opens a kept form by itself', async () => {
+  const kept = {status: 200, form: {held: true}}, run = async (replies, more = {}) => { const waits = []; const next = await askBehind({ask: async () => replies.shift(), old: () => false, covered: () => false, wait: async ms => { waits.push(ms); }, ...more}); return [next, waits]; };
+  assert.deepEqual(await run([kept]), ['open', []]);
+  assert.deepEqual(await run([{status: 0}, {status: 503}, kept]), ['waits', [5000, 15_000]]);
+  assert.deepEqual(await run([{status: 410}]), ['home', []]);
+  assert.deepEqual(await run([kept], {covered: () => true}), ['waits', []]);
+  assert.deepEqual(await run([{status: 0}, {status: 0}, {status: 0}, {status: 0}, {status: 0}, {status: 410}]), ['home', [5000, 15_000, 30_000, 60_000, 60_000]]);
+  assert.deepEqual(await run([kept], {old: () => true}), [null, []], 'a link or a press took over');
 });
