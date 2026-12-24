@@ -1,0 +1,49 @@
+# Every pull request and every push to main: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
+# No secret is used here. Delivery to phones (TestFlight) is not here yet: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
+name: CI
+on:
+  pull_request:
+  push: {branches: [main]}
+permissions: {contents: read}
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm test
+  build:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild -p ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Compile for iPhone, unsigned
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace Jobadabra.xcworkspace -scheme Jobadabra -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|warning: .*MobileSocket|BUILD ' || true
+          grep -q 'BUILD SUCCEEDED' "$RUNNER_TEMP/build.log"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: build-log, path: "${{ runner.temp }}/build.log", retention-days: 7}
+  # The one check to require on main.
+  all:
+    name: All checks passed
+    if: always()
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.build.result }}" = success
