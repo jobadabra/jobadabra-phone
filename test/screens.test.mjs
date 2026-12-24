@@ -30,10 +30,14 @@ test('every screen the form has is known to the rule', () => {
   const names = [...read('FormFlow.js').split('const SCREENS = {')[1].matchAll(/^ {4}'?([\w-]+)'?: \(\) =>/gm)].map(found => found[1]);
   assert.deepEqual(names.sort(), ['ended', 'form', 'home', 'no-data', 'no-relay', 'offline', 'ready', 'refused', 'wait']);
 });
-test('the made-up jobs are only in an example build', () => {
-  assert.match(read('App.js'), /const EXAMPLE = process\.env\.EXPO_PUBLIC_EXAMPLE === '1';/);
+test('the made-up jobs are shown only in an example build, or on a press and under words that say so', () => {
+  assert.match(read('App.js'), /const EXAMPLE = process\.env\.EXPO_PUBLIC_EXAMPLE === '1',/);
   assert.match(read('App.js'), /\{EXAMPLE \? <View[^\n]*<Home /);
-  for (const file of ['.github/workflows/ci.yml', 'tools/phone.sh', 'app.json']) assert.ok(!read(file).includes('EXPO_PUBLIC_EXAMPLE'), file);
+  const [, ...uses] = read('screens/Connect.js').split('<Home ');
+  assert.equal(uses.length, 1);
+  assert.match(read('screens/Connect.js').split('<Home ')[0], /function Example\([\s\S]*This is an example\.<\/T> The jobs are made up\.[^]*$/);
+  assert.match(read('App.js'), /LISTS = !EXAMPLE && process\.env\.EXPO_PUBLIC_LISTS === '1'/);
+  for (const file of ['.github/workflows/ci.yml', 'tools/phone.sh', 'app.json']) assert.ok(!/EXPO_PUBLIC_(EXAMPLE|LISTS)/.test(read(file)), file);
 });
 test('a dismissed job is gone from every list; a saved one is no longer new', () => {
   const ids = jobs => jobs.map(job => job.id);

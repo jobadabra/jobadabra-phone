@@ -12,7 +12,7 @@
     "ios": {
       "bundleIdentifier": "top.jobadabra.phone",
       "supportsTablet": false,
-      "infoPlist": {"ITSAppUsesNonExemptEncryption": false}
+      "infoPlist": {"ITSAppUsesNonExemptEncryption": false, "NSCameraUsageDescription": "To scan the code on your computer and connect this iPhone to it. No picture is kept or sent."}
     }
   }
 }
