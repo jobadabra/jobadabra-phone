@@ -1,11 +1,11 @@
-# Every pull request and every push to main: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
+# The app's own checks: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
+# On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main.
 # No secret is used here. Delivery to phones (TestFlight) is not here yet: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
 name: CI
 on:
-  pull_request:
+  workflow_call:
   push: {branches: [main]}
 permissions: {contents: read}
-concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -38,12 +38,3 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: {name: build-log, path: "${{ runner.temp }}/build.log", retention-days: 7}
-  # The one check to require on main.
-  all:
-    name: All checks passed
-    if: always()
-    needs: [test, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - run: test "${{ needs.test.result }}" = success && test "${{ needs.build.result }}" = success

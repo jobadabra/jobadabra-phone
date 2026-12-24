@@ -14,12 +14,13 @@ jobs:
   body:
     uses: jobadabra/jobadabra/.github/workflows/pr-body-check.yml@main
 
-  # <this repo's own jobs go here, e.g. `tests:`, and into `needs` below>
+  app:   # the logic tests and the unsigned iPhone build
+    uses: ./.github/workflows/ci.yml
 
   verdict:
     name: All checks passed
     if: ${{ always() }}
-    needs: [body]
+    needs: [body, app]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
