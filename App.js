@@ -20,7 +20,7 @@ export default function App() {
     <SafeAreaProvider style={styles.fill}>
       <StatusBar style={front || dark ? 'light' : 'dark'} />
       <View style={front ? styles.fill : styles.away}>
-        <FormFlow onScreen={onScreen} />
+        <FormFlow onScreen={onScreen} behind={!front} />
         {EXAMPLE && canLeave(screen) ? <SafeAreaView edges={['top']} style={styles.back}><Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => setFront(false)} style={styles.backButton}><Icon name="chevron" color="#ffb224" size={24} style={styles.flip} /></Pressable></SafeAreaView> : null}
       </View>
       {EXAMPLE ? <View style={front ? styles.away : styles.fill}><Home openForm={() => setFront(true)} /></View> : null}

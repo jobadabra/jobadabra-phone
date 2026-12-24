@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
-import {canLeave, formInFront} from '../lib/front.mjs';
+import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
 import {countOf, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -17,6 +17,14 @@ test('a link brings the form forward; closing it, or a start that finds nothing,
   assert.equal(formInFront(false, 'ready'), true);
   assert.equal(formInFront(true, 'home'), false);
   for (const name of ['wait', 'offline', 'refused']) { assert.equal(formInFront(false, name), false); assert.equal(formInFront(true, name), true); }
+});
+test('a kept form found behind the screens only waits: no mobile data is lent for a form nobody sees', () => {
+  const kept = {status: 200, form: {held: true}};
+  assert.equal(afterAsking(kept, true), 'waits');
+  assert.equal(afterAsking(kept, false), 'open');
+  for (const behind of [true, false]) assert.deepEqual([{status: 200, form: {held: false}}, {status: 401}, {status: 410}, {status: 0}, {status: 503}].map(reply => afterAsking(reply, behind)), ['home', 'home', 'home', 'offline', 'refused']);
+  assert.match(read('App.js'), /<FormFlow [^>]*behind=\{!front\}/);
+  assert.match(read('FormFlow.js'), /afterAsking\(reply, covered\.current\)/);
 });
 test('every screen the form has is known to the rule', () => {
   const names = [...read('FormFlow.js').split('const SCREENS = {')[1].matchAll(/^ {4}'?([\w-]+)'?: \(\) =>/gm)].map(found => found[1]);
