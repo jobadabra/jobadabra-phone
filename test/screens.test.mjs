@@ -1,0 +1,45 @@
+// Guard: privacy, honesty — without it the phone's mobile data could go on being lent behind another screen, or a real person could be shown made-up jobs as theirs.
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {test} from 'node:test';
+import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
+import {canLeave, formInFront} from '../lib/front.mjs';
+import {countOf, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('an open form is always in front, and no way back is offered over it: its Close ends the connection first', () => {
+  for (const was of [true, false]) assert.equal(formInFront(was, 'form'), true);
+  assert.equal(canLeave('form'), false);
+  assert.equal(canLeave('wait'), false, 'nor while its connection is being made');
+});
+test('a link brings the form forward; closing it, or a start that finds nothing, shows the screens', () => {
+  assert.equal(formInFront(false, 'ready'), true);
+  assert.equal(formInFront(true, 'home'), false);
+  for (const name of ['wait', 'offline', 'refused']) { assert.equal(formInFront(false, name), false); assert.equal(formInFront(true, name), true); }
+});
+test('every screen the form has is known to the rule', () => {
+  const names = [...read('FormFlow.js').split('const SCREENS = {')[1].matchAll(/^ {4}'?([\w-]+)'?: \(\) =>/gm)].map(found => found[1]);
+  assert.deepEqual(names.sort(), ['ended', 'form', 'home', 'no-data', 'no-relay', 'offline', 'ready', 'refused', 'wait']);
+});
+test('the made-up jobs are only in an example build', () => {
+  assert.match(read('App.js'), /const EXAMPLE = process\.env\.EXPO_PUBLIC_EXAMPLE === '1';/);
+  assert.match(read('App.js'), /\{EXAMPLE \? <View[^\n]*<Home /);
+  for (const file of ['.github/workflows/ci.yml', 'tools/phone.sh', 'app.json']) assert.ok(!read(file).includes('EXPO_PUBLIC_EXAMPLE'), file);
+});
+test('a dismissed job is gone from every list; a saved one is no longer new', () => {
+  const ids = jobs => jobs.map(job => job.id);
+  assert.ok(!ids(shown(JOBS, {saved: SAVED, dismissed: ['sre'], only: false})).includes('sre'));
+  assert.deepEqual(ids(shown(JOBS, {saved: ['sre', 'infra'], dismissed: ['sre'], only: true})), ['infra']);
+  assert.deepEqual(ids(strong(JOBS, {saved: ['devops'], dismissed: ['sre']})), ['cloud', 'infra']);
+  assert.deepEqual(toggled(toggled([], 'a'), 'a'), []);
+  assert.equal(countOf(STEPS.needs), 3);
+});
+test('a company has the letters and colour the desktop gives it', () => {
+  assert.deepEqual(logoOf('Larch Robotics').text, 'LR');
+  assert.deepEqual(logoOf('Acme').text, 'AC');
+});
+test('every icon a screen asks for is there in the three sizes', () => {
+  const files = new Set(readdirSync(new URL('../assets/icons', import.meta.url)));
+  for (const [, name] of read('screens/icons.js').matchAll(/icons\/([\w-]+)\.png/g)) for (const size of ['', '@2x', '@3x']) assert.ok(files.has(`${name}${size}.png`), name + size);
+});

@@ -33,10 +33,11 @@ function Screen({mark, title, text, children}) {
 }
 const STRIP = {connecting: ['#ffb224', 'Connecting your mobile data…'], on: ['#3cc4b8', 'Using your mobile data'], lost: ['#ffb224', 'Mobile data lost, connecting again…'], limit: ['#ffb224', '200 MB used. To go on, close and open again'], ended: ['#93a1b0', 'No longer using your mobile data'], without: ['#93a1b0', 'Not using your mobile data']};
 
-export default function FormFlow() {
+/** `onScreen(name)`: told each screen it goes to, so the shell knows when the form is in front. */
+export default function FormFlow({onScreen}) {
   const [screen, setScreen] = useState('wait'), [data, setData] = useState({state: 'connecting', bytes: 0}), [pasted, setPasted] = useState(''), [closed, setClosed] = useState(false);
   const link = useRef(''), relay = useRef(null), turn = useRef(0), web = useRef(null);
-  const go = useCallback(name => setScreen(name), []);
+  const go = useCallback(name => { setScreen(name); onScreen?.(name); }, [onScreen]);
   const stop = useCallback(() => { relay.current?.stop(); relay.current = null; }, []);
 
   // -> the form with the phone's mobile data behind it. A kept form opened earlier has no link any more: its cookie opens it.

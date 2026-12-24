@@ -11,6 +11,7 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 |---|---|
 | The app's shell | `App.js` |
 | Screens before and around the form | `FormFlow.js` |
+| Focus, Jobs and Applying, with made-up jobs (example build only) | `screens/`, `lib/example.mjs`, `lib/lists.mjs` |
 | The link and the site's calls | `lib/site.mjs` |
 | The connection, made again after a drop | `lib/relay.mjs` |
 | The wire format, public addresses only, the data limit | `lib/frames.mjs`, `lib/allowed.mjs`, `lib/phone-end.mjs` |
@@ -18,6 +19,8 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 
 - Tests: `npm test`.
 - Put it on an iPhone (Xcode, the phone on a cable with Developer Mode on): `APPLE_TEAM=<team id> npm run phone`. A free Apple account's build works for 7 days. Expo Go cannot run it: it has its own native module.
+- The three new screens are only in an example build: `EXPO_PUBLIC_EXAMPLE=1 APPLE_TEAM=<team id> npm run phone`. A press on the line under a screen's title shows its next state: list, empty, loading, offline. A normal build shows the form only.
+- `assets/icons/` are the desktop's icons (jobadabra `desktop/renderer/icons.js`) as pictures at 1x, 2x and 3x, coloured by `screens/theme.js`.
 - CI (`.github/workflows/ci.yml`, called by `pr-checks.yml`): the tests and an unsigned iPhone build on every pull request and on main. Delivery through TestFlight waits for the paid Apple Developer account.
 - It works only while it is on the screen: iOS closes its connections in the background.
 - `lib/frames.mjs`, `lib/allowed.mjs` and `lib/phone-end.mjs` also stand in jobadabra-web `ops/hosted/ready-fill/phone/`, the other end of the same wire: a change of the format goes to both, the site first.
