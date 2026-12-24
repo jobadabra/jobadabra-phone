@@ -225,6 +225,16 @@ test('a new key, as after another phone left, is taken with its copy; the one be
   w.copy(made({jobs: [JOB]}), 6, {key: 'key-0002', bytes: Buffer.alloc(32, 3), rename: true}); await p.tick(); assert.deepEqual(idsOf(p), ['a']);
   const again = await phone(w, p.keys); assert.deepEqual(idsOf(again), ['a']);
 });
+test('a new code scanned while a copy arrives leaves the keys of the connection that still stands; a Disconnect in that moment deletes them', async () => {
+  for (const [what, stays] of [['scan', true], ['disconnect', false]]) for (const at of ['takeLock', 'keep']) {
+    const w = world(), keys = phoneKeys(), p = await phone(w, keys); await connected(w, p); w.copy(made(), 5); await p.tick();
+    const real = keys[at], name = JSON.parse(keys.held.get('known')).now.name;
+    keys[at] = async (...all) => { keys[at] = real; await real(...all); if (what === 'scan') p.take(w.computer()); else await p.disconnect(); };
+    w.copy(made({jobs: [JOB]}), 6, {key: 'key-0002', bytes: Buffer.alloc(32, 3), rename: true}); await p.tick(); await settle();
+    assert.equal(['agree', 'sign', 'copy', 'file'].every(kind => keys.held.has(`${kind}.${name}`)), stays, `${what} during ${at}`);
+    if (stays) { await p.cancel(); assert.deepEqual(idsOf(p), ['a']); } else assert.ok(![...keys.held.keys()].some(one => one.endsWith(`.${name}`)));
+  }
+});
 test('Disconnect, and a disconnect from the computer, take the lists and their file at once', async () => {
   for (const how of ['here', 'there']) {
     const w = world(), p = await phone(w); await connected(w, p); w.copy(made(), 5); await p.tick();
