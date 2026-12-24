@@ -9,7 +9,8 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 
 | Part | File |
 |---|---|
-| Screens before and around the form | `App.js` |
+| The app's shell | `App.js` |
+| Screens before and around the form | `FormFlow.js` |
 | The link and the site's calls | `lib/site.mjs` |
 | The connection, made again after a drop | `lib/relay.mjs` |
 | The wire format, public addresses only, the data limit | `lib/frames.mjs`, `lib/allowed.mjs`, `lib/phone-end.mjs` |
