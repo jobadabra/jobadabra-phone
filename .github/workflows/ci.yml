@@ -22,6 +22,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
+      - name: The phone's own crypto fits the computer's
+        run: node test/sealing/run.mjs
       - run: npm ci --no-audit --no-fund
       - name: The fingerprint an update would be published with
         run: echo "PUBLISHED=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"

@@ -22,7 +22,10 @@ function phoneKeys() {
       const open = createDecipheriv('aes-256-gcm', lockKey(held.get(`agree.${name}`).computeSecret(hello), about, code), lock.subarray(0, 12)).setAAD(Buffer.from(about)).setAuthTag(lock.subarray(-16));
       held.set(`copy.${name}`, Buffer.concat([open.update(lock.subarray(12, -16)), open.final()]));
     },
-    forget: async name => { for (const kind of ['agree', 'sign', 'copy']) held.delete(`${kind}.${name}`); },
+    openCopy: async (name, copy, about) => { const all = Buffer.from(copy, 'base64'), open = createDecipheriv('aes-256-gcm', held.get(`copy.${name}`), all.subarray(0, 12)).setAAD(Buffer.from(about)).setAuthTag(all.subarray(-16)); return Buffer.concat([open.update(all.subarray(12, -16)), open.final()]).toString(); },
+    lockPress: async (name, text, about) => { const iv = randomBytes(12), shut = createCipheriv('aes-256-gcm', held.get(`copy.${name}`), iv).setAAD(Buffer.from(about)), sealed = Buffer.concat([iv, shut.update(text), shut.final(), shut.getAuthTag()]); return new Uint8Array(Buffer.concat([sealed, Buffer.alloc(64, 9)])); },   // the signature itself: test/sealing
+    keep: async (name, text) => { held.set(`file.${name}`, text); }, kept: async name => held.get(`file.${name}`) ?? null,
+    forget: async name => { for (const kind of ['agree', 'sign', 'copy', 'file']) held.delete(`${kind}.${name}`); },
   };
 }
 /** A computer and our site between the two. `swap`: the site puts its own key in the computer's place. */
@@ -37,6 +40,8 @@ function world() {
     const one = w.phones.get(token);
     if (!one) return {status: 410, error: 'disconnected'};
     if (method === 'DELETE') { w.phones.delete(token); return {status: 200}; }
+    if (path.startsWith('lists')) return one.copy ? Number(path.split('=')[1]) === one.copy.n ? {status: 200, n: one.copy.n, same: true} : {status: 200, ...one.copy} : {status: 200, n: 0};
+    if (path === 'press') { (one.presses ||= new Map()).set(body.id, body.body); return {status: 200}; }
     if (path === 'keys') { one.keys = body.keys; one.state = 'shown'; return w.lost ? {status: 0} : {status: 200}; }
     return {status: 200, state: one.state, hello: one.hello, lock: one.lock, key: one.key};
   };
@@ -47,6 +52,13 @@ function world() {
   w.allow = (one = w.last, key = 'key-0001', code = one.qr) => {
     const about = lockFor(one.id, key), iv = randomBytes(12), close = createCipheriv('aes-256-gcm', lockKey(one.pair.computeSecret(fromText(one.keys).slice(0, 65)), about, Buffer.from(code, 'base64url')), iv).setAAD(Buffer.from(about));
     Object.assign(one, {state: 'allowed', key, lock: toText(Buffer.concat([iv, close.update(Buffer.alloc(32, 7)), close.final(), close.getAuthTag()]))});
+  };
+  /** The computer's copy: `lists` locked with a key it gave this phone. `rename`: a new key, as after another phone left. */
+  w.copy = (lists, n, {one = w.last, key = one.key, bytes = Buffer.alloc(32, 7), rename} = {}) => {
+    const about = `jobadabra copy 1 ${key} ${n}`, iv = randomBytes(12), shut = createCipheriv('aes-256-gcm', bytes, iv).setAAD(Buffer.from(about));
+    let lock = null;
+    if (rename) { const told = lockFor(one.id, key), iv2 = randomBytes(12), close = createCipheriv('aes-256-gcm', lockKey(one.pair.computeSecret(fromText(one.keys).slice(0, 65)), told, Buffer.alloc(0)), iv2).setAAD(Buffer.from(told)); lock = toText(Buffer.concat([iv2, close.update(bytes), close.final(), close.getAuthTag()])); }
+    one.copy = {n, key, at: new Date().toISOString(), lock, copy: toText(Buffer.concat([iv, shut.update(JSON.stringify(lists).padEnd(4096)), shut.final(), shut.getAuthTag()]))};
   };
   return w;
 }
@@ -182,4 +194,63 @@ test('the keys stay on this iPhone, only while it is unlocked, and nothing about
   const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   assert.match(read('modules/phone-keys/ios/KeyStore.swift'), /kSecAttrAccessibleWhenUnlockedThisDeviceOnly/);
   for (const file of ['lib/connection.mjs', 'lib/pair.mjs', 'screens/Connect.js', 'modules/phone-keys/ios/PhoneKeysModule.swift']) assert.ok(!/console\.|print\(|NSLog|os_log|Logger/.test(read(file)), file);
+});
+
+const JOB = {id: 'a', role: 'Office Assistant', company: 'Practice Co', place: 'Bern', mode: 'Hybrid', fit: 80, reason: '', fits: [], check: [], found: '2026-12-20', posted: '2026-12-19', link: 'https://jobs.example/a', about: '', saved: false};
+const made = (more = {}) => ({version: 1, made: '2026-12-24T10:00:00Z', language: 'en', focus: [], jobs: [JOB, {...JOB, id: 'b'}], applying: [], ...more});
+const idsOf = p => p.view().lists.jobs.map(job => job.id);
+
+test('the lists come locked, open here, and are there at the next start without internet', async () => {
+  const w = world(), p = await phone(w); await connected(w, p);
+  await p.tick(); assert.equal(p.view().lists, null, 'no copy yet is not an empty list');
+  w.copy(made(), 5); await p.tick();
+  assert.deepEqual([idsOf(p), p.view().made], [['a', 'b'], '2026-12-24T10:00:00Z']);
+  const file = [...p.keys.held].find(([name]) => name.startsWith('file.'))[1];
+  assert.ok(!file.includes('Practice') && !p.keys.held.get('known').includes('Practice'), 'only the locked copy is kept');
+  w.down = true;
+  const again = await phone(w, p.keys); assert.deepEqual(idsOf(again), ['a', 'b']);
+  await again.tick(); assert.deepEqual([again.view().offline, idsOf(again)], [true, ['a', 'b']]);
+});
+test('an older copy, one locked for another number, or one with a strange key never replaces the lists', async () => {
+  const w = world(), p = await phone(w); await connected(w, p); w.copy(made(), 5); await p.tick();
+  w.copy(made({jobs: []}), 4); await p.tick(); assert.deepEqual(idsOf(p), ['a', 'b'], 'older');
+  w.copy(made({jobs: []}), 6); w.last.copy.n = 7; await p.tick(); assert.deepEqual(idsOf(p), ['a', 'b'], 'given out under another number');
+  w.copy(made({jobs: []}), 8, {bytes: Buffer.alloc(32, 1)}); await p.tick(); assert.deepEqual(idsOf(p), ['a', 'b'], 'another key');
+  w.copy(made({version: 2, jobs: []}), 9); await p.tick(); assert.deepEqual(idsOf(p), ['a', 'b'], 'a form this app does not know');
+  w.copy(made({jobs: [JOB]}), 10); await p.tick(); assert.deepEqual(idsOf(p), ['a'], 'and the next good one does');
+});
+test('a new key, as after another phone left, is taken with its copy; the one before is not needed any more', async () => {
+  const w = world(), p = await phone(w); await connected(w, p); w.copy(made(), 5); await p.tick();
+  w.copy(made({jobs: [JOB]}), 6, {key: 'key-0002', bytes: Buffer.alloc(32, 3)}); await p.tick(); assert.deepEqual(idsOf(p), ['a', 'b'], 'no lock for us: nothing changes');
+  w.copy(made({jobs: [JOB]}), 6, {key: 'key-0002', bytes: Buffer.alloc(32, 3), rename: true}); await p.tick(); assert.deepEqual(idsOf(p), ['a']);
+  const again = await phone(w, p.keys); assert.deepEqual(idsOf(again), ['a']);
+});
+test('Disconnect, and a disconnect from the computer, take the lists and their file at once', async () => {
+  for (const how of ['here', 'there']) {
+    const w = world(), p = await phone(w); await connected(w, p); w.copy(made(), 5); await p.tick();
+    if (how === 'here') await p.disconnect(); else { w.phones.clear(); await p.tick(); }
+    assert.equal(p.view().lists, null); assert.ok(![...p.keys.held.keys()].some(name => /^(file|copy|agree|sign)\./.test(name)), how);
+  }
+});
+test('Save and Dismiss show at once, wait without internet, go out locked and once, and the computer has the last word', async () => {
+  const w = world(), p = await phone(w); await connected(w, p); w.copy(made(), 5); await p.tick();
+  w.down = true;
+  await p.press('save', 'a'); await p.press('dismiss', 'b'); await p.press('apply', 'a'); await p.press('save', 'nobody');
+  assert.deepEqual([p.view().lists.saved, p.view().lists.dismissed], [['a'], ['b']]);
+  await p.tick();
+  w.down = false;
+  const again = await phone(w, p.keys); await again.tick(); await again.tick();
+  const sent = [...w.last.presses]; assert.equal(sent.length, 2);
+  assert.deepEqual(await Promise.all(sent.map(async ([id, body]) => { const {at, ...rest} = JSON.parse(await p.keys.openCopy(JSON.parse(p.keys.held.get('known')).now.name, Buffer.from(body, 'base64').subarray(0, -64).toString('base64'), `jobadabra press 1 ${w.last.id} ${id} key-0001`)); assert.ok(at > 0); return rest; })), [{do: 'save', job: 'a'}, {do: 'dismiss', job: 'b'}]);
+  assert.ok(!sent.some(([, body]) => Buffer.from(body, 'base64').toString('latin1').includes('save')));
+  w.copy(made({jobs: [{...JOB, saved: true}], took: sent.map(([id]) => id)}), 6); await again.tick();
+  assert.deepEqual([again.view().lists.saved, again.view().lists.dismissed, JSON.parse(p.keys.held.get('known')).now.presses], [['a'], [], []]);
+  await again.press('unsave', 'a'); assert.deepEqual(again.view().lists.saved, []);
+  await again.tick(); const undo = [...w.last.presses.keys()].at(-1);
+  w.copy(made({jobs: [{...JOB, saved: true}], took: [undo]}), 7); await again.tick();
+  assert.deepEqual([again.view().lists.saved, again.view().kept], [['a'], {a: 'unsave'}], 'the computer kept it: saved again, and the screen can say so');
+});
+test('a site that has connecting switched off is not called a failure', async () => {
+  const p = createConnection({keys: phoneKeys(), call: async () => ({status: 404})}); await p.load(); p.take(world().computer()); await settle();
+  assert.equal(p.view().screen, 'not-yet');
 });

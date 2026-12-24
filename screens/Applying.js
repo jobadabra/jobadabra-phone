@@ -12,11 +12,11 @@ const STEPS = [
   {id: 'sent', icon: 'check-circle', text: 'Sent', lead: 'Sent in the last 7 days.', none: ['Nothing sent this week', 'Applications you send show here for 7 days, then stay in Applied.']},
 ];
 
-export function Applying({state, fresh, steps, step, setStep, openForm, openJob, onSub}) {
+export function Applying({state, fresh, steps, step, setStep, openForm, openJob, onSub, onPhone}) {
   const c = useTheme(), now = STEPS.find(each => each.id === step), off = state === 'offline', groups = steps[step];
   return (
     <View style={styles.grow}>
-      <Head title="Applying" sub={fresh} busy={state === 'loading'} onSub={onSub} />
+      <Head title="Applying" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
       <View style={{flexDirection: 'row', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: c.line, marginBottom: 12}}>
         {STEPS.map(({id, icon, text}) => {
           const on = id === step, n = countOf(steps[id]), loud = id === 'needs';
@@ -38,8 +38,8 @@ export function Applying({state, fresh, steps, step, setStep, openForm, openJob,
               {group.rows.map((row, n) => {
                 const inside = <><Logo company={row.company} /><View style={styles.grow}><Name>{row.title}</Name>{row.lines.map(line => <Muted key={line}>{line}</Muted>)}
                   {row.mark || row.held ? <View style={styles.does}>{row.mark ? <Pill icon={row.mark[0]} text={row.mark[1]} tone={row.mark[2]} /> : null}{row.held ? <Button text="Open filled form" style={styles.right} off={off} onPress={openForm} /> : null}</View> : null}</View>
-                  {row.held ? null : <Icon name="chevron" color={c.muted} size={18} style={{alignSelf: 'center'}} />}</>;
-                return <Pressable key={row.id} accessible={!row.held} accessibilityRole={row.held ? undefined : 'button'} onPress={() => openJob(row)} style={({pressed}) => [styles.row, {alignItems: 'flex-start', paddingVertical: 12, borderTopWidth: n || group.title ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>{inside}</Pressable>;
+                  {row.held || row.flat ? null : <Icon name="chevron" color={c.muted} size={18} style={{alignSelf: 'center'}} />}</>;
+                return <Pressable key={row.id} disabled={!!row.flat} accessible={!row.held} accessibilityRole={row.held || row.flat ? undefined : 'button'} onPress={() => openJob(row)} style={({pressed}) => [styles.row, {alignItems: 'flex-start', paddingVertical: 12, borderTopWidth: n || group.title ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>{inside}</Pressable>;
               })}
             </Card>))}
         </ScrollView>

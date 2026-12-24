@@ -8,13 +8,14 @@ export const T = ({style, children, ...more}) => { const c = useTheme(); return 
 export const Muted = ({style, children, ...more}) => { const c = useTheme(); return <T style={[{color: c.muted, fontSize: 14, lineHeight: 20}, style]} {...more}>{children}</T>; };
 export const Name = ({children}) => <T style={styles.name}>{children}</T>;
 
-/** A screen's title and, under it, how fresh its list is. `onSub`: only the example build's way through the states. */
-export function Head({title, sub, busy, onSub}) {
+/** A screen's title and, under it, how fresh its list is. `onSub`: only the example build's way through the states. `onPhone`: opens the page of this phone's connection. */
+export function Head({title, sub, busy, onSub, onPhone}) {
   const c = useTheme();
   return (
-    <View style={styles.head}>
+    <View style={[styles.head, onPhone && {paddingRight: 76}]}>
       <T style={styles.h1} accessibilityRole="header">{title}</T>
       <Pressable disabled={!onSub} onPress={onSub} hitSlop={10} style={styles.sub}>{busy ? <ActivityIndicator size="small" color={c.signalSolid} /> : null}<Muted>{sub}</Muted></Pressable>
+      {onPhone ? <View style={styles.phone}><IconButton icon="key" label="This phone’s connection" onPress={onPhone} /></View> : null}
     </View>
   );
 }
@@ -89,6 +90,7 @@ export const Count = ({n, quiet}) => { const c = useTheme(); return <View style=
 export const styles = StyleSheet.create({
   grow: {flex: 1, minWidth: 0}, row: {flexDirection: 'row', alignItems: 'center', gap: 12}, center: {alignItems: 'center', justifyContent: 'center'}, dim: {opacity: 0.65}, strong: {fontWeight: '600'},
   list: {paddingHorizontal: 16, paddingBottom: 20, gap: 12},
+  phone: {position: 'absolute', right: 16, top: 8},
   head: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12}, h1: {fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6}, sub: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20},
   h2: {fontSize: 18, lineHeight: 24, fontWeight: '700', letterSpacing: -0.2}, h3: {fontSize: 16, lineHeight: 22, fontWeight: '700'},
   name: {fontSize: 16, lineHeight: 21, fontWeight: '600'},

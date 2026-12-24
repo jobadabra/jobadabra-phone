@@ -4,28 +4,28 @@ import {Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, R
 import {Icon} from './icons';
 import {useTheme} from './theme';
 
-export function Focus({state, fresh, next, matches, does, openJob, onSub}) {
+export function Focus({state, fresh, next, matches, does, openJob, onSub, onPhone}) {
   const c = useTheme(), off = state === 'offline', none = !next.length && !matches.length;
   return (
     <View style={styles.grow}>
-      <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} />
+      <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
       {state === 'loading' ? <Loading /> : none ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
           {next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={styles.h2} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
           {next.map(item => (
-            <Card key={item.id} tone={item.tone} style={[styles.row, {alignItems: 'flex-start', paddingVertical: 12}]}>
+            <Card key={item.id} tone={item.tone === 'neutral' ? undefined : item.tone} style={[styles.row, {alignItems: 'flex-start', paddingVertical: 12}]}>
               <View style={[styles.center, {width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface2}]}><Icon name={item.icon} color={c.ink2} /></View>
               <View style={styles.grow}>
                 <Name>{item.title}</Name>{item.lines.map(line => <Muted key={line}>{line}</Muted>)}
-                <View style={styles.does}><Pill text={item.pill} tone={item.tone} dot /><Button text={item.button} style={styles.right} off={off && item.does !== 'job'} onPress={() => does(item)} /></View>
+                <View style={styles.does}>{item.pill ? <Pill text={item.pill} tone={item.tone} dot /> : null}{item.button ? <Button text={item.button} style={styles.right} off={off && item.does !== 'job'} onPress={() => does(item)} /> : null}</View>
               </View>
             </Card>
           ))}
           {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={styles.h2} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
           {matches.length ? <Card style={{paddingVertical: 0}}>{matches.map((job, n) => (
             <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => [styles.row, {paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>
-              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company} · {job.mode === 'Remote' ? job.mode : job.place}</Muted></View><Icon name="chevron" color={c.muted} size={18} />
+              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted></View><Icon name="chevron" color={c.muted} size={18} />
             </Pressable>))}</Card> : null}
         </ScrollView>
       )}

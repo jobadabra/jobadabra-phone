@@ -32,11 +32,13 @@ test('every screen the form has is known to the rule', () => {
 });
 test('the made-up jobs are shown only in an example build, or on a press and under words that say so', () => {
   assert.match(read('App.js'), /const EXAMPLE = process\.env\.EXPO_PUBLIC_EXAMPLE === '1',/);
-  assert.match(read('App.js'), /\{EXAMPLE \? <View[^\n]*<Home /);
-  const [, ...uses] = read('screens/Connect.js').split('<Home ');
+  assert.match(read('App.js'), /\{EXAMPLE \? <View[^\n]*<Example /);
+  const [before, ...uses] = read('screens/Connect.js').split('<Example ');
   assert.equal(uses.length, 1);
-  assert.match(read('screens/Connect.js').split('<Home ')[0], /function Example\([\s\S]*This is an example\.<\/T> The jobs are made up\.[^]*$/);
+  assert.match(before, /function ExamplePage\([\s\S]*This is an example\.<\/T> The jobs are made up\.[^]*$/);
   assert.match(read('App.js'), /LISTS = !EXAMPLE && process\.env\.EXPO_PUBLIC_LISTS === '1'/);
+  assert.match(read('screens/Connect.js'), /view\.lists \? <Home lists=\{\{\.\.\.view\.lists, kept: view\.kept\}\}/, 'a connected phone draws its own lists');
+  assert.ok(!/\b(JOBS|NEXT|SAVED|STEPS)\b/.test(read('screens/Home.js').split('export function Example')[0].split('export default function Home')[1]), 'and never the made-up ones in their place');
   for (const file of ['.github/workflows/ci.yml', 'tools/phone.sh', 'app.json']) assert.ok(!/EXPO_PUBLIC_(EXAMPLE|LISTS)/.test(read(file)), file);
 });
 test('a dismissed job is gone from every list; a saved one is no longer new', () => {
