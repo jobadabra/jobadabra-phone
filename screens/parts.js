@@ -68,6 +68,10 @@ export function Card({children, style, tone}) {
   const c = useTheme();
   return <View style={[styles.card, {backgroundColor: c.surface, borderColor: c.line}, tone && {borderLeftWidth: 4, borderLeftColor: c[`${tone}Bright`]}, style]}>{children}</View>;
 }
+/** Where a part of a list comes from, and how fresh it is. */
+export function Source({title, when, tone}) {
+  return <View style={[styles.row, {justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginHorizontal: 4}]}><T style={styles.strong} accessibilityRole="header">{title}</T><Pill text={when} tone={tone} /></View>;
+}
 export function Offline() {
   const c = useTheme();
   return <Card tone="warn" style={styles.offline}><Icon name="globe" color={c.warn} /><View style={styles.grow}><T style={styles.strong}>No connection</T><Muted>Check your internet. Jobadabra connects again by itself.</Muted></View></Card>;

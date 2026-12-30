@@ -41,6 +41,7 @@ function world() {
     if (!one) return {status: 410, error: 'disconnected'};
     if (method === 'DELETE') { w.phones.delete(token); return {status: 200}; }
     if (path.startsWith('lists')) return one.copy ? Number(path.split('=')[1]) === one.copy.n ? {status: 200, n: one.copy.n, same: true} : {status: 200, ...one.copy} : {status: 200, n: 0};
+    if (path === 'live') return w.live ? {status: 200, ...w.live} : {status: 404};
     if (path === 'press') { (one.presses ||= new Map()).set(body.id, body.body); return {status: 200}; }
     if (path === 'keys') { one.keys = body.keys; one.state = 'shown'; return w.lost ? {status: 0} : {status: 200}; }
     return {status: 200, state: one.state, hello: one.hello, lock: one.lock, key: one.key};
@@ -263,4 +264,52 @@ test('Save and Dismiss show at once, wait without internet, go out locked and on
 test('a site that has connecting switched off is not called a failure', async () => {
   const p = createConnection({keys: phoneKeys(), call: async () => ({status: 404})}); await p.load(); p.take(world().computer()); await settle();
   assert.equal(p.view().screen, 'not-yet');
+});
+
+const found = (title, link) => ({on: true, at: new Date().toISOString(), paused: false, mail: null, jobs: [{id: '7', title, company: 'Northwind', place: '', mode: '', fit: 80, link}]});
+const listsWith = jobs => ({version: 1, made: new Date().toISOString(), focus: [], applying: [], jobs});
+/** A connected phone with its first copy, and a clock the test moves. */
+async function watching(w) {
+  const clock = {at: Date.now()}, keys = phoneKeys(), p = createConnection({keys, call: w.call, now: () => clock.at});
+  await p.load(); Object.assign(p, {keys});
+  const one = await connected(w, p);
+  w.copy(listsWith([]), 1, {one});
+  const look = async (minutes = 0) => { clock.at += minutes * 60_000; await p.tick(); await settle(); };
+  return {p, one, clock, look};
+}
+const asks = w => w.calls.filter(call => call === 'GET live').length;
+
+test('what Always on found is shown beside the lists, never written to the phone, asked once a minute whatever it answered, and goes with the connection', async () => {
+  const w = world(), {p, look} = await watching(w);
+  await look(); await look();
+  assert.equal(asks(w), 1, 'a failed answer counts as asked');
+  w.live = found('Role of live', 'https://example.com/7'); await look(1);
+  assert.deepEqual(p.view().live.jobs.map(job => job.title), ['Role of live']);
+  assert.ok(![...p.keys.held.values()].some(value => String(value).includes('Role of live')));
+  for (const odd of [{}, {on: true, jobs: {}, mail: null}, {on: true, jobs: [null], mail: null}, null]) { w.live = odd; await look(1); assert.equal(p.view().live.jobs.length, 1); }
+  w.live = {on: false}; await look(1);
+  assert.equal(p.view().live, null);
+  w.live = found('Again', 'https://example.com/8'); await look(1);
+  await p.disconnect();
+  assert.equal(p.view().live, null);
+});
+test('a job a copy has held stays the computer\'s, also once dismissed there', async () => {
+  const w = world(), {p, one, look} = await watching(w);
+  w.live = found('Role of live', 'https://example.com/7'); await look();
+  w.live = null;
+  w.copy(listsWith([{id: 'a', link: 'https://example.com/7'}]), 2, {one}); await look();
+  w.copy(listsWith([]), 3, {one}); await look();
+  assert.equal(p.view().live, null);
+});
+test('a slow answer holds up no press, and "disconnected" from this call ends the connection too', async () => {
+  const w = world(), {p, one, look} = await watching(w);
+  await look(); 
+  w.copy(listsWith([{id: 'a', link: 'https://example.com/1'}]), 2, {one}); await look();
+  let release;
+  w.hook = (method, path) => (path === 'live' ? new Promise(resolve => { release = resolve; }) : undefined);
+  await p.press('save', 'a'); await look(1);
+  assert.equal(one.presses.size, 1, 'the press left while the answer was still on its way');
+  w.phones.clear(); release(); await settle();
+  assert.equal(p.view().screen, 'stopped');
+  assert.deepEqual([...p.keys.held.keys()], ['known']);
 });

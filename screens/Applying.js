@@ -12,7 +12,7 @@ const STEPS = [
   {id: 'sent', icon: 'check-circle', text: 'Sent', lead: 'Sent in the last 7 days.', none: ['Nothing sent this week', 'Applications you send show here for 7 days, then stay in Applied.']},
 ];
 
-export function Applying({state, fresh, steps, step, setStep, openForm, openJob, onSub, onPhone}) {
+export function Applying({away, state, fresh, steps, step, setStep, openForm, openJob, onSub, onPhone}) {
   const c = useTheme(), now = STEPS.find(each => each.id === step), off = state === 'offline', groups = steps[step];
   return (
     <View style={styles.grow}>
@@ -28,6 +28,7 @@ export function Applying({state, fresh, steps, step, setStep, openForm, openJob,
             </Pressable>);
         })}
       </View>
+      {away ? <Card tone="warn" style={{marginHorizontal: 16, marginBottom: 12}}><T style={styles.strong}>{away.title}</T><Muted>{away.text}</Muted></Card> : null}
       {state === 'loading' ? <Loading height={112} /> : !countOf(groups) && !off ? <Empty icon={now.icon} title={now.none[0]} text={now.none[1]} /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}

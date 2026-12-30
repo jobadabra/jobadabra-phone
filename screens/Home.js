@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {Linking, Pressable, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {JOBS, NEXT, SAVED, STEPS} from '../lib/example.mjs';
+import {JOBS, LIVE, NEXT, SAVED, STEPS} from '../lib/example.mjs';
 import {countOf, shown, strong, toggled} from '../lib/lists.mjs';
 import {Applying, Badge} from './Applying';
 import {Focus} from './Focus';
@@ -17,9 +17,9 @@ const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
 
 /**
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses.
- * `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
+ * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, state, fresh, save, dismiss, openForm, onSub, onPhone, under = false, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, openForm, onSub, onPhone, under = false, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false);
   const {next, jobs, steps, saved, dismissed, kept = {}} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
@@ -27,9 +27,9 @@ export default function Home({lists = NOTHING, state, fresh, save, dismiss, open
   const common = {state, fresh, onSub, onPhone, openForm, openJob: setOpen};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? setOpen(item.job) : web(item.does));
   const screens = {
-    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} />,
-    Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, save}} dismiss={left} />,
-    Applying: () => <Applying {...common} {...{steps, step, setStep}} openJob={row => setOpen({...row, fits: [], check: []})} />,
+    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} />,
+    Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, save}} dismiss={left} live={live} made={made} openLink={web} />,
+    Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={row => setOpen({...row, fits: [], check: []})} />,
   };
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
@@ -55,6 +55,7 @@ const FRESH = {list: 'Updated just now', empty: 'Updated just now', loading: 'Lo
 export function Example({start = {}, ...more}) {
   const [state, setState] = useState(start.state || 'list'), [saved, setSaved] = useState(SAVED), [dismissed, setDismissed] = useState([]);
   const none = state === 'empty' || state === 'loading';
-  return <Home {...more} start={start} state={state} fresh={FRESH[state]} onSub={() => setState(STATES[(STATES.indexOf(state) + 1) % STATES.length])} save={id => setSaved(list => toggled(list, id))} dismiss={id => setDismissed(list => [...list, id])}
+  const beside = state === 'list' ? LIVE : {};
+  return <Home {...more} {...beside} start={start} state={state} fresh={FRESH[state]} onSub={() => setState(STATES[(STATES.indexOf(state) + 1) % STATES.length])} save={id => setSaved(list => toggled(list, id))} dismiss={id => setDismissed(list => [...list, id])}
     lists={{next: none ? [] : NEXT, jobs: none ? [] : JOBS, steps: none ? NO_STEPS : STEPS, saved, dismissed}} />;
 }

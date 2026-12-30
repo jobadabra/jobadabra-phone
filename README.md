@@ -12,6 +12,7 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 | The app's shell | `App.js` |
 | Screens before and around the form | `FormFlow.js` |
 | Focus, Jobs and Applying, from the computer's locked copy | `screens/`, `lib/copy.mjs`, `lib/lists.mjs` |
+| Beside it, while the computer is away: what Always on found (new jobs, what new e-mails meant), asked from our site at most once a minute, held in memory only | `lib/connection.mjs` (`seeLive`), `lib/copy.mjs` (`liveOf`) |
 | The same with made-up jobs (example build, or "See an example") | `lib/example.mjs` |
 | Connecting to the person's computer | `screens/Connect.js`, `lib/connection.mjs`, `lib/pair.mjs` |
 | This phone's keys, in the Keychain, and the locked copy in a protected file | `modules/phone-keys/`; its crypto against the computer's: `test/sealing/` |
