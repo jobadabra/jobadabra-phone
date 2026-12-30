@@ -1,7 +1,7 @@
 // Guard: honesty — without it the phone could draw a list wrongly: an old day as today, a button that opens something else than a web page, or a job under the wrong step (lib/copy.mjs). Every name is made up.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {answered, dayOf, drawn, freshLine, listsOf, pressed, recentDay} from '../lib/copy.mjs';
+import {answered, dayOf, drawn, awayOf, freshLine, listsOf, liveOf, pressed, recentDay} from '../lib/copy.mjs';
 
 const NOW = new Date(2026, 11, 24, 15, 0).getTime(), at = (day, hour, minute) => new Date(2026, 11, day, hour, minute).toISOString();
 const job = (id, more = {}) => ({id, role: 'Office Assistant', company: 'Practice Co', place: 'Bern', mode: '', fit: null, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false, ...more});
@@ -40,4 +40,22 @@ test('the last press about a job counts; the computer\'s answer, or 14 days, end
 test('a copy this app cannot read is no copy, not an empty one', () => {
   for (const text of ['', 'x', 'null', JSON.stringify({version: 2, focus: [], jobs: [], applying: []}), JSON.stringify({version: 1, jobs: []})]) assert.equal(listsOf(text), null);
   assert.ok(listsOf(`${JSON.stringify(lists())}   `));
+});
+
+test('what Always on found: a job the copy holds is left out, "Live" only while it is just asked, and nothing when nothing is new', () => {
+  const lists = {jobs: [{link: 'https://a.example/1'}]}, at = '2026-12-30T18:25:00.000Z', now = Date.parse(at);
+  const job = (id, link) => ({id, title: 'SRE', company: 'Northwind', place: 'Zurich', mode: '', fit: 91, link});
+  const got = liveOf({on: true, at, jobs: [job('1', 'https://a.example/1'), job('2', 'https://a.example/2'), job('3', 'javascript:x')], mail: [{id: 'm', kind: 'Interview scheduled', company: 'Contoso', role: 'DevOps', line: 'Proposed', interview: '2027-01-04T10:00:00'}]}, lists, now);
+  assert.deepEqual(got.jobs.map(one => [one.id, one.link]), [['live 2', 'https://a.example/2'], ['live 3', '']]);
+  assert.deepEqual([got.mail[0].who, got.mail[0].line, got.fresh, got.pill.startsWith('Live, ')], ['Contoso · DevOps', 'Proposed · Mon 4 Jan, 10:00', true, true]);
+  assert.equal(liveOf({on: true, at, jobs: [], mail: null}, lists, now), null);
+  assert.equal(liveOf({on: true, at, jobs: [job('2', 'https://a.example/2')], mail: null}, lists, now + 3600_000).fresh, false);
+  assert.equal(liveOf(null, lists, now), null);
+});
+test('old lists are named by their date while Always on works, never as a computer that was off', () => {
+  const made = '2026-12-24T18:06:00.000Z', now = Date.parse(made) + 6 * 86400_000;
+  assert.match(awayOf({on: true}, made, now).text, /still searching/);
+  assert.match(awayOf({on: true, paused: true}, made, now).text, /paused/);
+  assert.equal(awayOf(null, made, now), null);
+  assert.equal(awayOf({on: true}, made, Date.parse(made) + 3600_000), null);
 });

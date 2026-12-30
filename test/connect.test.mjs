@@ -41,6 +41,7 @@ function world() {
     if (!one) return {status: 410, error: 'disconnected'};
     if (method === 'DELETE') { w.phones.delete(token); return {status: 200}; }
     if (path.startsWith('lists')) return one.copy ? Number(path.split('=')[1]) === one.copy.n ? {status: 200, n: one.copy.n, same: true} : {status: 200, ...one.copy} : {status: 200, n: 0};
+    if (path === 'live') return w.live ? {status: 200, ...w.live} : {status: 404};
     if (path === 'press') { (one.presses ||= new Map()).set(body.id, body.body); return {status: 200}; }
     if (path === 'keys') { one.keys = body.keys; one.state = 'shown'; return w.lost ? {status: 0} : {status: 200}; }
     return {status: 200, state: one.state, hello: one.hello, lock: one.lock, key: one.key};
@@ -263,4 +264,17 @@ test('Save and Dismiss show at once, wait without internet, go out locked and on
 test('a site that has connecting switched off is not called a failure', async () => {
   const p = createConnection({keys: phoneKeys(), call: async () => ({status: 404})}); await p.load(); p.take(world().computer()); await settle();
   assert.equal(p.view().screen, 'not-yet');
+});
+
+test('what Always on found is shown beside the lists, never written to the phone, and goes with the connection', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy({version: 1, made: new Date().toISOString(), focus: [], jobs: [], applying: []}, 1, {one});
+  w.live = {on: true, at: new Date().toISOString(), paused: false, mail: null, jobs: [{id: '7', title: 'Role of live', company: 'Northwind', place: '', mode: '', fit: 80, link: 'https://example.com/7'}]};
+  await p.tick();
+  assert.deepEqual(p.view().live.jobs.map(job => job.title), ['Role of live']);
+  assert.ok(![...p.keys.held.values()].some(value => String(value).includes('Role of live')));
+  w.live = null; await p.tick();   // no answer worth taking: what was there stays
+  assert.equal(p.view().live.jobs.length, 1);
+  await p.disconnect();
+  assert.equal(p.view().live, null);
 });

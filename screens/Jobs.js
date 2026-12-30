@@ -1,6 +1,6 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; nothing here applies.
 import {Pressable, ScrollView, View} from 'react-native';
-import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, T, styles} from './parts';
+import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 
@@ -21,15 +21,32 @@ function Tabs({only, setOnly}) {
   );
 }
 
-export function Jobs({state, fresh, jobs, saved, kept = {}, only, setOnly, save, dismiss, openJob, onSub, onPhone}) {
+/** A job Always on found while the computer has not seen it: to read, not yet to save or dismiss. */
+function LiveCard({job, open}) {
+  return (
+    <Card style={{paddingBottom: 10}}>
+      <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
+      <View style={[styles.row, {gap: 8, marginTop: 8}]}>
+        <View style={[styles.row, styles.grow, {gap: 8, flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>
+        {job.link ? <Button text="Open posting" onPress={() => open(job.link)} /> : null}
+      </View>
+    </Card>
+  );
+}
+
+export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, save, dismiss, openJob, onSub, onPhone}) {
   const c = useTheme(), tabs = <Tabs only={only} setOnly={setOnly} />;
   const above = <View style={{paddingHorizontal: 16, paddingBottom: 12}}>{tabs}</View>;
+  const found = only ? [] : live?.jobs || [];
   return (
     <View style={styles.grow}>
       <Head title="Job matches" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
-      {state === 'loading' ? <>{above}<Loading height={150} /></> : !jobs.length && state !== 'offline' ? <>{above}<Empty icon={only ? 'bookmark' : 'briefcase'} title={only ? 'No saved jobs yet.' : 'No new matches yet.'} /></> : (
+      {state === 'loading' ? <>{above}<Loading height={150} /></> : !jobs.length && !found.length && state !== 'offline' ? <>{above}<Empty icon={only ? 'bookmark' : 'briefcase'} title={only ? 'No saved jobs yet.' : 'No new matches yet.'} /></> : (
         <ScrollView contentContainerStyle={styles.list}>
           {state === 'offline' ? <Offline /> : null}{tabs}
+          {found.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
+          {found.map(job => <LiveCard key={job.id} job={job} open={openLink} />)}
+          {found.length && jobs.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
           {jobs.map(job => (
             <Pressable key={job.id} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
               <Card style={{paddingBottom: 10}}>

@@ -1,17 +1,22 @@
 // Focus: what needs the person today, one next step each, then the new strong matches.
 import {Pressable, ScrollView, View} from 'react-native';
-import {Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, T, styles} from './parts';
+import {Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 
-export function Focus({state, fresh, next, matches, does, openJob, onSub, onPhone}) {
-  const c = useTheme(), off = state === 'offline', none = !next.length && !matches.length;
+export function Focus({live, made, state, fresh, next, matches, does, openJob, onSub, onPhone}) {
+  const c = useTheme(), off = state === 'offline', mail = live?.mail || [], none = !next.length && !matches.length && !mail.length;
   return (
     <View style={styles.grow}>
       <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
       {state === 'loading' ? <Loading /> : none ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
+          {mail.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
+          {mail.map(one => (
+            <Card key={one.id} tone={one.tone}><Name>{one.title}</Name>{one.who ? <Muted>{one.who}</Muted> : null}{one.line ? <T style={{marginTop: 6}}>{one.line}</T> : null}</Card>
+          ))}
+          {mail.length && (next.length || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
           {next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={styles.h2} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
           {next.map(item => (
             <Card key={item.id} tone={item.tone === 'neutral' ? undefined : item.tone} style={[styles.row, {alignItems: 'flex-start', paddingVertical: 12}]}>
