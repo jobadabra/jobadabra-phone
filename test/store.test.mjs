@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createConnection} from '../lib/connection.mjs';
-import {agoLine, awayOf} from '../lib/copy.mjs';
+import {awayOf, freshLine} from '../lib/copy.mjs';
 import {createStore} from '../lib/store.mjs';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
@@ -160,8 +160,9 @@ test('offline, the store\'s lists stay with their age; nothing of the store is w
   assert.deepEqual([c.view().screen, c.view().lists, c.view().made], ['stopped', null, '']);
 });
 test('how long ago, and lists over a day old are said to be old even with Always on off', () => {
-  const at = minutes => agoLine(MADE, Date.parse(MADE) + minutes * 60_000);
-  assert.deepEqual([at(0), at(12), at(180), at(25 * 60), at(72 * 60), agoLine('')], ['Updated just now', 'Updated 12 min ago', 'Updated 3 h ago', 'Updated 1 day ago', 'Updated 3 days ago', '']);
+  const at = minutes => freshLine(MADE, Date.parse(MADE) + minutes * 60_000);
+  assert.deepEqual([at(0), at(12), at(59), freshLine('')], ['Updated just now', 'Updated 12 min ago', 'Updated 59 min ago', '']);
+  assert.match(at(3 * 24 * 60), /^Updated \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/);
   const later = Date.parse(MADE) + 2 * 86400_000;
   assert.equal(awayOf(null, MADE, later, true).title, 'Nothing from your computer since 31 Dec');
   assert.equal(awayOf(null, MADE, later), null);
