@@ -4,7 +4,7 @@ import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Shar
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
-import {freshLine, madeLine} from '../lib/copy.mjs';
+import {agoLine, freshLine, madeLine} from '../lib/copy.mjs';
 import {SITE} from '../lib/site.mjs';
 import {CodeScanner, mayScan} from '../modules/code-scanner';
 import {keys} from '../modules/phone-keys';
@@ -142,7 +142,7 @@ export default function Connect({openForm, onLink, start}) {
     stopped: () => <Message icon="key" title="This phone was disconnected" text="It was disconnected on your computer. Your lists are no longer on this phone.">{again}{close}</Message>,
     'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
     // Nothing is said about the person's jobs before the first copy opened: no lists is not the same as empty lists.
-    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={freshLine(view.made)} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
+    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={view.stored ? agoLine(view.got) : freshLine(view.made)} focusFresh={view.stored ? agoLine(view.made) || agoLine(view.got) : undefined} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
       : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   return SCREENS[view.screen]();

@@ -1,0 +1,139 @@
+// Guard: privacy, honesty — without it the phone could keep showing what its person took their yes back for, keep it after Disconnect, or show a half-read or old list as the current one.
+// The store here is a stand-in for jobadabra-web's /api/phone/store (not built yet; the contract: its server-store design, "The phone's read path"). Every name is made up.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {createConnection} from '../lib/connection.mjs';
+import {agoLine, awayOf} from '../lib/copy.mjs';
+import {createStore} from '../lib/store.mjs';
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+const MADE = '2026-12-31T08:00:00.000Z', NOW = Date.parse(MADE) + 5 * 60_000;
+const job = (id, order, more = {}) => ({list: 'jobs', id, order, role: `Role ${id}`, company: 'Example Robotics', place: 'Geneva', mode: '', fit: 82, reason: '', fits: [], check: [], found: '', posted: '', link: `https://example.com/${id}`, about: '', saved: false, ...more});
+const full = (items, more = {}) => ({status: 200, ok: true, rev: 'r1', full: true, made: MADE, language: 'en', items, ...more});
+const same = {status: 200, ok: true, rev: 'r1', full: false, made: MADE, language: 'en', items: []};
+
+/** The store behind `call`: `replies` are given in turn, the last one again and again. */
+function server(...replies) {
+  const s = {asked: [], replies, now: NOW};
+  s.call = async (method, path) => { s.asked.push(path); return s.replies.length > 1 ? s.replies.shift() : s.replies[0]; };
+  s.store = createStore({call: s.call, now: () => s.now});
+  return s;
+}
+const ids = store => store.lists()?.jobs.map(one => one.id);
+
+test('a full answer is everything, in the server\'s order; "nothing changed" keeps it; the next full one replaces it', async () => {
+  const s = server(full([job('b', 1), job('a', 0), {list: 'focus', id: 'f-1', order: 0, title: 'Reply', company: 'Example Robotics'}], {rev: 'r 1&x'}), {...same, rev: 'r 1&x'}, full([job('c', 0)], {rev: 'r2'}));
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.deepEqual([ids(s.store), s.store.lists().focus.length], [['a', 'b'], 1]);
+  assert.equal(await s.store.see('t'), undefined);
+  assert.deepEqual([ids(s.store), s.asked], [['a', 'b'], ['store', 'store?after=r%201%26x']]);
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.deepEqual(ids(s.store), ['c']);
+});
+test('switched off (404) or an odd answer: nothing of the store is shown, and our site is asked again only after ten minutes', async () => {
+  for (const reply of [{status: 404, ok: false, error: 'not found'}, {status: 200}, {status: 401}, same]) {
+    const s = server(reply);
+    await s.store.see('t'); await s.store.see('t');
+    assert.deepEqual([s.store.lists(), s.asked.length], [null, 1], String(reply.status));
+    s.now += 10 * 60_000; await s.store.see('t');
+    assert.equal(s.asked.length, 2);
+  }
+});
+test('switched off for a while: what was read is kept and comes back when the site offers it again', async () => {
+  const s = server(full([job('a', 0)]), {status: 404}, same);
+  await s.store.see('t');
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.equal(s.store.lists(), null);
+  s.now += 10 * 60_000;
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.deepEqual([ids(s.store), s.asked.at(-1)], [['a'], 'store?after=r1']);
+});
+test('the yes taken back, or a phone not given the account\'s copy: what was read is dropped and read again from the start', async () => {
+  for (const error of ['no consent', 'not allowed']) {
+    const s = server(full([job('a', 0)]), {status: 403, ok: false, error}, full([]));
+    await s.store.see('t');
+    assert.equal(await s.store.see('t'), 'changed');
+    assert.equal(s.store.lists(), null, error);
+    s.now += 10 * 60_000; await s.store.see('t');
+    assert.equal(s.asked.at(-1), 'store');
+  }
+});
+test('"later" and no network keep what was read; only our site\'s own word says disconnected', async () => {
+  const s = server(full([job('a', 0)]), {status: 0}, {status: 503, ok: false, error: 'later'}, {status: 410, ok: false, error: 'disconnected'});
+  await s.store.see('t');
+  for (let look = 0; look < 2; look++) { assert.equal(await s.store.see('t'), undefined); assert.deepEqual(ids(s.store), ['a']); }
+  s.now += 60_000;
+  assert.equal(await s.store.see('t'), 'disconnected');
+});
+test('an answer still on its way when the connection ended is not taken', async () => {
+  let answer;
+  const store = createStore({call: () => new Promise(resolve => { answer = resolve; })});
+  const seen = store.see('t'); store.clear(); answer(full([job('a', 0)])); await seen;
+  assert.equal(store.lists(), null);
+});
+test('an item this app cannot draw is left out, not the list, and a missing word is empty, not "undefined"', async () => {
+  const s = server(full([job('a', 0, {company: undefined, fits: 'x', fit: 'high'}), {list: 'jobs', id: 'b'}, {list: 'secrets', id: 'c'}, null]));
+  await s.store.see('t');
+  assert.deepEqual(s.store.lists().jobs.map(one => [one.id, one.company, one.fits, one.fit]), [['a', '', [], null]]);
+});
+test('jobs the server built show also before the computer ever pushed; an empty new store shows nothing', async () => {
+  for (const [items, shown] of [[[job('a', 0)], true], [[], false]]) {
+    const s = server(full(items, {made: ''}));
+    await s.store.see('t');
+    assert.equal(!!s.store.lists(), shown);
+  }
+});
+
+/** A connected phone: its copy made at `copied`, and a store answering `reply`. */
+async function phone(copied, reply) {
+  const copy = {version: 1, made: copied, language: 'en', focus: [], jobs: [job('computer', 0, {id: 'computer'})], applying: []};
+  const w = {reply, down: false, kept: []};
+  const call = async (method, path) => {
+    if (w.down) return {status: 0};
+    if (path.startsWith('lists')) return {status: 200, n: 1, same: true};
+    if (path.startsWith('store')) return w.reply;
+    return {status: 404};
+  };
+  const keys = {load: async () => JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1}, next: null, leaving: []}), save: async text => { w.kept.push(text); }, kept: async () => JSON.stringify({n: 1, key: 'k', copy: 'locked'}), openCopy: async () => JSON.stringify(copy), keep: async (name, text) => { w.kept.push(text); }, forget: async () => {}, random: count => new Uint8Array(count), lockPress: async () => new Uint8Array(8)};
+  const c = createConnection({keys, call, now: () => NOW});
+  await c.load(); await c.tick(); await settle();
+  return Object.assign(c, {w});
+}
+const shownIds = c => c.view().lists.jobs.map(one => one.id);
+
+test('a connected phone shows the store\'s lists, and the computer\'s copy when that one is newer than what the computer pushed there', async () => {
+  const newer = await phone('2026-12-30T08:00:00.000Z', full([job('server', 0)]));
+  assert.deepEqual([shownIds(newer), newer.view().stored, newer.view().made, newer.view().got], [['server'], true, MADE, new Date(NOW).toISOString()]);
+  const older = await phone('2026-12-31T08:01:00.000Z', full([job('server', 0)]));
+  assert.deepEqual([shownIds(older), older.view().stored], [['computer'], false]);
+});
+test('a store the computer never pushed to leaves its copy on the screen', async () => {
+  const c = await phone(MADE, full([job('server', 0)], {made: ''}));
+  assert.deepEqual([shownIds(c), c.view().stored], [['computer'], false]);
+});
+test('where the site does not offer the store, the phone is as it was', async () => {
+  const c = await phone(MADE, {status: 404, ok: false, error: 'not found'});
+  assert.deepEqual([shownIds(c), c.view().stored, c.view().offline, c.view().away], [['computer'], false, false, null]);
+});
+test('offline, the store\'s lists stay with their age; nothing of the store is written to the phone; disconnected, everything goes', async () => {
+  const c = await phone('2026-12-30T08:00:00.000Z', full([job('server', 0)]));
+  c.w.down = true; await c.tick(); await settle();
+  assert.deepEqual([shownIds(c), c.view().offline], [['server'], true]);
+  await c.press('save', 'server');
+  assert.deepEqual(c.view().lists.saved, ['server'], 'a job only the store holds can still be saved');
+  assert.ok(!c.w.kept.some(text => text.includes('Example Robotics')));
+  c.w.down = false; c.w.reply = {status: 410, error: 'disconnected'}; await c.tick(); await settle();
+  assert.deepEqual([c.view().screen, c.view().lists, c.view().made], ['stopped', null, '']);
+});
+test('how long ago, and lists over a day old are said to be old even with Always on off', () => {
+  const at = minutes => agoLine(MADE, Date.parse(MADE) + minutes * 60_000);
+  assert.deepEqual([at(0), at(12), at(180), at(25 * 60), at(72 * 60), agoLine('')], ['Updated just now', 'Updated 12 min ago', 'Updated 3 h ago', 'Updated 1 day ago', 'Updated 3 days ago', '']);
+  const later = Date.parse(MADE) + 2 * 86400_000;
+  assert.equal(awayOf(null, MADE, later, true).title, 'Nothing from your computer since 31 Dec');
+  assert.equal(awayOf(null, MADE, later), null);
+});
+test('nothing about the store is logged or written', () => {
+  const source = readFileSync(new URL('../lib/store.mjs', import.meta.url), 'utf8');
+  assert.ok(!/console\.|keys\.|AsyncStorage|FileSystem/.test(source));
+});
