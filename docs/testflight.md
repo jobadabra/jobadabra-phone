@@ -14,13 +14,25 @@ The workflow `.github/workflows/testflight.yml` signs the app and uploads it to 
    If Apple says it is not available, the free team that signed the cable builds may still hold it. Stop and ask; do not change the ID.
 4. App Store Connect → Apps → + → New App: iOS, name `Jobadabra` (must be free on the App Store), primary language, that bundle ID, SKU `jobadabra-phone`.
 5. App Store Connect → Users and Access → Integrations → App Store Connect API: Request Access (Account Holder), then Team Keys → +,
-   name `GitHub TestFlight`, access **Admin** (needed for signing in the cloud). Download the `.p8` file: Apple offers it once.
+   name `GitHub TestFlight`, access **Admin** (why, and a narrower way, below). Download the `.p8` file: Apple offers it once.
 6. App Store Connect → the app → TestFlight → Internal Testing → +: a group with yourself, automatic distribution on.
 7. GitHub → jobadabra-phone → Settings → Environments → New `testflight`, deployment branches: `main` only.
    Secrets: `ASC_KEY_P8` (the whole file's text), `ASC_KEY_ID`, `ASC_ISSUER_ID`. Variable: `APPLE_TEAM_ID` (Membership details → Team ID).
 8. Settings → Secrets and variables → Actions → Variables → repository variable `TESTFLIGHT` = `on`.
 9. Actions → TestFlight → Run workflow.
 10. iPhone: delete the old Jobadabra app, install Apple's TestFlight app, accept the invitation, install Jobadabra.
+
+## Why the key needs Admin, and the narrower way
+The workflow signs with Apple's cloud-managed distribution certificate, so no certificate or private key is ever made or stored by us.
+- Apple: [cloud-managed certificates](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) are managed by the Account Holder or Admin;
+  people with a lesser role need an [extra permission](https://developer.apple.com/documentation/appstoreconnectapi/userrole) to sign with them.
+- An API key gets only a role, no extra permission. That a key below Admin fails at the signing step is what developers report
+  ([Apple's forum](https://developer.apple.com/forums/thread/698117), [a write-up](https://kobersky.eu/post/ios-ci-cloud-signing-admin-key)); Apple's pages do not say it outright, and we have not tried it.
+
+A lesser role would do if the certificate is made once by hand: the owner makes an Apple Distribution certificate and an App Store provisioning profile on the developer site,
+and the workflow signs with those instead. The key then only uploads, which [Apple allows](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds) for App Manager or Developer.
+The price: the certificate's private key and the profile become two or three more GitHub secrets, both have to be renewed about once a year, and the last step of the workflow has to be changed.
+A leaked App Manager or Developer key can do far less than an Admin one. This workflow is written for the Admin key; say which you want before step 5.
 
 ## After a merge
 - A JavaScript change still reaches the phone by itself (`phone-updates.yml`): loaded at one start, used at the next.
@@ -33,7 +45,5 @@ A paid team has another Team ID than the free one. The iPhone keeps Keychain ite
 has to be made again (remove the old iPhone in the desktop app). Updates and new TestFlight builds after that keep it.
 
 ## Limits
-- A normal build holds only the form screen. Connecting to the computer is in `EXPO_PUBLIC_LISTS=1` builds only, and those take no updates (`app.config.js`).
-  TestFlight does not change that: switching the lists on for everyone is its own change.
 - The key can manage the whole Apple team. Only the last step gets it, but it shares a machine with the packages' build scripts that ran before.
 - Internal testing only (the upload is marked so): no Apple review. Before anyone else gets the app, updates must be signed (`app.config.js`).
