@@ -105,7 +105,7 @@ export default function Connect({openForm, onLink, start}) {
     };
     wake.current = look;
     at.load().then(() => Linking.getInitialURL()).then(take).catch(() => {}).then(look);
-    const urls = Linking.addEventListener('url', ({url}) => { take(url); look(); }), app = AppState.addEventListener('change', look);
+    const urls = Linking.addEventListener('url', ({url}) => { take(url); look(); }), app = AppState.addEventListener('change', state => { if (state === 'active') at.returned(); look(); });
     return () => { stopped = true; clearTimeout(timer); urls.remove(); app.remove(); };
   }, [at]);
   useEffect(() => { wake.current?.(); }, [view.screen]);   // a new state is looked at now, not when the slow clock comes round

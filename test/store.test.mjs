@@ -49,6 +49,25 @@ test('switched off for a while: what was read is kept and comes back when the si
   assert.equal(await s.store.see('t'), 'changed');
   assert.deepEqual([ids(s.store), s.asked.at(-1)], [['a'], 'store?after=r1']);
 });
+test('too many requests or a server error: what is shown stays, and our site is asked again after a minute', async () => {
+  for (const status of [429, 500, 502, 503]) {
+    const s = server(full([job('a', 0)]), {status}, same);
+    await s.store.see('t');
+    assert.equal(await s.store.see('t'), undefined);
+    assert.deepEqual([ids(s.store), await s.store.see('t'), s.asked.length], [['a'], undefined, 2], String(status));
+    s.now += 60_000; await s.store.see('t');
+    assert.equal(s.asked.length, 3);
+  }
+});
+test('the app comes back to the front: a phone allowed meanwhile is asked about at once, not ten minutes later', async () => {
+  const s = server({status: 403, ok: false, error: 'not allowed'}, full([job('a', 0)]));
+  await s.store.see('t');
+  await s.store.see('t');
+  assert.equal(s.asked.length, 1);
+  s.store.retry();
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.deepEqual(ids(s.store), ['a']);
+});
 test('the yes taken back, or a phone not given the account\'s copy: what was read is dropped and read again from the start', async () => {
   for (const error of ['no consent', 'not allowed']) {
     const s = server(full([job('a', 0)]), {status: 403, ok: false, error}, full([]));
