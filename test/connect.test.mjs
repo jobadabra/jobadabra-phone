@@ -360,3 +360,24 @@ test('our site says it holds no copy: the locked copy leaves the phone, the conn
   w.copy(LISTS, 6); await p.tick();
   assert.ok(file() && p.view().lists, 'a new copy is taken as usual');
 });
+// The two fixes of one day together: a server error hides no list, and a disconnected phone shows none.
+test('back in front while the store has a server error: it is asked again and the lists stay; after a disconnect nothing comes back', async () => {
+  const w = world(), first = await phone(w);
+  await connected(w, first); w.copy(LISTS, 1); await first.tick();
+  let now = 0, store = {status: 200, ok: true, rev: 'r1', full: true, made: '2026-12-31T08:00:00.000Z', language: 'en', items: [{list: 'jobs', id: 's', order: 0, role: 'Role s'}]};
+  const asked = [], call = (method, path, more) => (path.startsWith('store') ? (asked.push(path), Promise.resolve(store)) : w.call(method, path, more));
+  const p = createConnection({keys: first.keys, call, now: () => now, holdMs: 10_000});
+  const shown = () => p.view().lists?.jobs.map(job => job.id);
+  await p.load(); await p.tick(); await settle();
+  assert.deepEqual(shown(), ['s']);
+  store = {status: 500};
+  p.left(); now += 60_000; p.returned(); await p.tick(); await settle();
+  assert.deepEqual([p.view().checking, shown()], [false, ['s']]);
+  p.left(); now += 1000; p.returned(); await p.tick(); await settle();
+  assert.equal(asked.length, 3, 'back in front: asked at once, not after the minute');
+  w.phones.clear();
+  p.left(); now += 60_000; p.returned();
+  assert.equal(p.view().checking, true);
+  await p.tick(); await settle();
+  assert.deepEqual([p.view().screen, p.view().lists], ['stopped', null]);
+});
