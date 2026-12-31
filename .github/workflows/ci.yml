@@ -18,12 +18,20 @@ jobs:
     needs: test
     runs-on: macos-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        store: ['', '1']   # '1': the App Store version, without lending mobile data and without updates
+    env:
+      EXPO_PUBLIC_STORE: ${{ matrix.store }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - name: The phone's own crypto fits the computer's
         run: node test/sealing/run.mjs
+      - if: matrix.store == '1'
+        run: sh tools/store-strip.sh
       - run: npm ci --no-audit --no-fund
       - name: The fingerprint an update would be published with
         run: echo "PUBLISHED=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"
@@ -39,14 +47,21 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|warning: .*MobileSocket|BUILD ' || true
           grep -q 'BUILD SUCCEEDED' "$RUNNER_TEMP/build.log"
       # An update only reaches a build with the same fingerprint, so one that differs here would silently never arrive on the phone.
+      - name: The store app holds no lending and takes no update
+        if: matrix.store == '1'
+        run: |
+          app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app"
+          ! grep -rq MobileSocket "$app"
+          [ "$(plutil -extract EXUpdatesEnabled raw "$app/Expo.plist")" = false ]
       - name: The built app has that same fingerprint
+        if: matrix.store != '1'
         run: |
           built="$(cat "$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app" -name fingerprint -type f | head -1)")"
           echo "published with: $PUBLISHED"; echo "built app:      $built"
           [ -n "$built" ] && [ "$built" = "$PUBLISHED" ]
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: {name: build-log, path: "${{ runner.temp }}/build.log", retention-days: 7}
+        with: {name: "build-log${{ matrix.store }}", path: "${{ runner.temp }}/build.log", retention-days: 7}
   # An update that crashes after its first screen cannot be taken back on a phone, only repaired by a newer one: so the app must start here first, on GitHub's own Mac.
   start:
     needs: test

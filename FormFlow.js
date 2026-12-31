@@ -19,6 +19,7 @@ import {SITE, ask, secretOf} from './lib/site.mjs';
 
 const PAGE = `${SITE}/ready-form`, HOST = SITE.replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
 const PROBE = SITE.startsWith('https:') ? HOST : 'www.jobadabra.top';   // a test build's own server is not on the internet
+const LEND = process.env.EXPO_PUBLIC_STORE !== '1';   // the store build lends no mobile data
 const net = () => new WebSocket(`${SITE.replace(/^http/, 'ws')}/api/ready/phone/net`, null, {headers: {Origin: SITE}});
 const hasEnded = async () => { const reply = await ask('form'); return reply.status === 410 || (reply.status === 200 && reply.form?.held === false); };
 const hasMobileData = () => openSocket(PROBE, 443).then(socket => { socket.close(); return true; }, () => false);
@@ -56,8 +57,8 @@ export default function FormFlow({onScreen, behind = false}) {
 
   // -> the form with the phone's mobile data behind it. A kept form opened earlier has no link any more: its cookie opens it.
   // `turn`: a link that arrives while this waits starts over, and what was under way then changes nothing more.
-  const show = useCallback(async without => {
-    const mine = ++turn.current, old = () => mine !== turn.current;
+  const show = useCallback(async asked => {
+    const without = asked || !LEND, mine = ++turn.current, old = () => mine !== turn.current;
     go('wait');
     const reached = without || await hasMobileData();
     if (old()) return undefined;
@@ -118,7 +119,7 @@ export default function FormFlow({onScreen, behind = false}) {
     home: () => <Screen title="Check your forms on this phone" text="When a form waits for you, we e-mail you a link. Open it on this phone and choose “Open in the Jobadabra app”.">
       {closed ? <Button text="Open the form again" onPress={resume} /> : null}<Button line text="Paste a link" onPress={paste} />{pasted ? <Text style={styles.note}>{pasted}</Text> : null}
       <View style={{height: footer}} /><Build onLayout={event => setFooter(Math.ceil(event.nativeEvent.layout.height))} /></Screen>,   // the spacer keeps the footer's measured room below the buttons: a long expiry line or large text never covers them
-    ready: () => <Screen title="Your form is ready to check" text="While it is open here, the employer’s site is reached through this phone’s mobile data. That counts towards your data plan. Nothing is sent until you press Send.">
+    ready: () => <Screen title="Your form is ready to check" text={LEND ? 'While it is open here, the employer’s site is reached through this phone’s mobile data. That counts towards your data plan. Nothing is sent until you press Send.' : 'Nothing is sent until you press Send.'}>
       <Button text="Open the form" onPress={() => show(false)} /></Screen>,
     'no-data': () => <Screen mark="!" title="Mobile data is not available" text="Turn it on in Settings, or move to where you have a signal. Wi-Fi can stay on.">
       <Button text="Try again" onPress={again} /><Button line text="Open without mobile data" onPress={() => show(true)} /><Text style={styles.note}>The site then sees our server’s address, and its robot check may refuse it.</Text></Screen>,

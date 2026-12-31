@@ -41,6 +41,10 @@ A leaked App Manager or Developer key can do far less than an Admin one. This wo
   TestFlight installs it by itself if "Automatic Updates" is on for the app there.
 - A build stops after 90 days, so the monthly one matters. GitHub switches schedules off in a public repository after 60 days without activity: then run it by hand.
 
+## The App Store version
+Repository variable `STORE_BUILD` = `on` makes TestFlight build the version meant for the App Store: it lends no mobile data (the module is taken out) and takes no updates.
+It is still marked internal-only; lifting that is a separate step on the owner's word.
+
 ## Pairing again
 A paid team has another Team ID than the free one. The iPhone keeps Keychain items per team, so the new app cannot read what the cable build stored: the connection to the computer
 has to be made again (remove the old iPhone in the desktop app). Updates and new TestFlight builds after that keep it.
