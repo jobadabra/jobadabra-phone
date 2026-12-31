@@ -1,0 +1,64 @@
+# A signed build of the app for TestFlight, so the iPhone gets it without a cable. OFF until the repository variable TESTFLIGHT is "on"; docs/testflight.md says what to create first.
+# Runs when a merge may change the app's native parts, once a month (a TestFlight build lasts 90 days), and by hand. JavaScript changes need no build: phone-updates.yml sends them.
+# Safety: the Apple key can manage the whole Apple team. It is a secret of the environment `testflight`, which only main may use; this never runs for a pull request.
+# The app is compiled unsigned first, so the key is on the machine only for the last step, which signs and uploads.
+name: TestFlight
+on:
+  push:
+    branches: [main]
+    paths: [app.json, app.config.js, package.json, package-lock.json, 'modules/**', .github/workflows/testflight.yml]
+  schedule:
+    - cron: '17 6 1 * *'
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: testflight, cancel-in-progress: false}
+jobs:
+  upload:
+    if: vars.TESTFLIGHT == 'on' && github.repository == 'jobadabra/jobadabra-phone' && github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-latest   # the same system as phone-updates.yml, so updates reach this build (same fingerprint)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci --no-audit --no-fund
+      - name: The fingerprint an update would be published with
+        run: echo "PUBLISHED=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"
+      - run: npx expo prebuild -p ios --no-install
+      - run: pod install
+        working-directory: ios
+      - name: Compile for iPhone, unsigned
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace Jobadabra.xcworkspace -scheme Jobadabra -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Jobadabra.xcarchive" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO archive | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|ARCHIVE ' || true
+          grep -q 'ARCHIVE SUCCEEDED' "$RUNNER_TEMP/build.log"
+      - name: The built app has that same fingerprint
+        run: |
+          built="$(cat "$(find "$RUNNER_TEMP/Jobadabra.xcarchive" -name fingerprint -type f | head -1)")"
+          [ -n "$built" ] && [ "$built" = "$PUBLISHED" ]
+      - name: Sign and upload
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          [ -n "$ASC_KEY_P8" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$APPLE_TEAM_ID" ] || { echo "The environment testflight is missing a value: see docs/testflight.md."; exit 1; }
+          key="$RUNNER_TEMP/AuthKey.p8"; trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key")
+          plist="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$plist"
+          plutil -insert method -string app-store-connect "$plist"
+          plutil -insert destination -string upload "$plist"
+          plutil -insert signingStyle -string automatic "$plist"
+          plutil -insert teamID -string "$APPLE_TEAM_ID" "$plist"
+          plutil -insert manageAppVersionAndBuildNumber -bool true "$plist"   # Apple gives each upload the next build number
+          plutil -insert testFlightInternalTestingOnly -bool true "$plist"    # never to outside testers or the App Store: updates are not signed (app.config.js)
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Jobadabra.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded. Apple processes it for a while, then TestFlight offers it on the iPhone." >> "$GITHUB_STEP_SUMMARY"

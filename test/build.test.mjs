@@ -32,3 +32,11 @@ test('two days before a 7-day build ends the app says so; one with no end says n
   assert.equal(endLine(end, end - 3 * DAY), ''); assert.equal(endLine(null, end), '');
   assert.equal(endLine(end, end - 2 * DAY), 'This app stops opening on 31 Dec at 18:40. Install it again from your computer, with the cable.');
 });
+
+test('the Apple key is used on main only, in one workflow that is off until switched on, and only to sign and upload', () => {
+  const flow = read('.github/workflows/testflight.yml');
+  assert.match(flow, /if: vars\.TESTFLIGHT == 'on' && github\.repository == 'jobadabra\/jobadabra-phone' && github\.ref == 'refs\/heads\/main'\n/); assert.match(flow, /environment: testflight\n/); assert.ok(!/pull_request|workflow_call/.test(flow));
+  assert.deepEqual(readdirSync(new URL('../.github/workflows', import.meta.url)).filter(name => read(`.github/workflows/${name}`).includes('secrets.ASC_')), ['testflight.yml']);
+  const last = flow.indexOf('- name: Sign and upload'); assert.ok(last > 0 && flow.indexOf('secrets.ASC_') > last && !flow.slice(last + 1).includes('\n      - '));
+  assert.match(flow, /CODE_SIGNING_ALLOWED=NO archive/); assert.match(flow, /testFlightInternalTestingOnly -bool true/);
+});
