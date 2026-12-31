@@ -32,3 +32,17 @@ test('two days before a 7-day build ends the app says so; one with no end says n
   assert.equal(endLine(end, end - 3 * DAY), ''); assert.equal(endLine(null, end), '');
   assert.equal(endLine(end, end - 2 * DAY), 'This app stops opening on 31 Dec at 18:40. Install it again from your computer, with the cable.');
 });
+
+test('the Apple key is used on main only, in one workflow that is off until switched on, and only to sign and upload', () => {
+  const flow = read('.github/workflows/testflight.yml');
+  assert.match(flow, /if: vars\.TESTFLIGHT == 'on' && github\.repository == 'jobadabra\/jobadabra-phone' && github\.ref == 'refs\/heads\/main'\n/); assert.ok(!/pull_request|workflow_call/.test(flow));
+  assert.deepEqual(readdirSync(new URL('../.github/workflows', import.meta.url)).filter(name => read(`.github/workflows/${name}`).includes('secrets.ASC_')), ['testflight.yml']);
+  // the key's job: a fresh machine that checks out nothing and runs no package or repository script, with its one action pinned to a commit
+  const [build, upload] = flow.split('\n  upload:\n');
+  assert.ok(!/environment:|secrets\./.test(build)); assert.match(upload, /needs: build\n/); assert.match(upload, /environment: testflight\n/);
+  assert.ok(!/actions\/checkout|setup-node|\bnpm |\bnpx |\bnode |\bpod |tools\//.test(upload));
+  assert.deepEqual(upload.match(/uses: \S+/g).map(line => /@[0-9a-f]{40}$/.test(line)), [true]);
+  assert.match(upload, /needs\.build\.outputs\.checksum/); assert.match(upload, /needs\.build\.outputs\.fingerprint/);
+  assert.ok(upload.indexOf('secrets.ASC_') > upload.indexOf('- name: Sign and upload'));
+  assert.match(flow, /CODE_SIGNING_ALLOWED=NO archive/); assert.match(flow, /testFlightInternalTestingOnly -bool true/);
+});

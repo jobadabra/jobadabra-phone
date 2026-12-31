@@ -1,6 +1,6 @@
 # The app's own checks: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
 # On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main through phone-updates.yml, which publishes only after it.
-# No secret is used here. Delivery to phones (TestFlight) is not here yet: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
+# No secret is used here. Delivery through TestFlight (testflight.yml) is off: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
 name: CI
 on:
   workflow_call:
