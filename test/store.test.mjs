@@ -86,8 +86,8 @@ test('jobs the server built show also before the computer ever pushed; an empty 
 });
 
 /** A connected phone: its copy made at `copied`, and a store answering `reply`. */
-async function phone(copied, reply) {
-  const copy = {version: 1, made: copied, language: 'en', focus: [], jobs: [job('computer', 0, {id: 'computer'})], applying: []};
+async function phone(copied, reply, now = NOW, applying = []) {
+  const copy = {version: 1, made: copied, language: 'en', focus: [], jobs: [job('computer', 0, {id: 'computer'})], applying};
   const w = {reply, down: false, kept: []};
   const call = async (method, path) => {
     if (w.down) return {status: 0};
@@ -96,17 +96,31 @@ async function phone(copied, reply) {
     return {status: 404};
   };
   const keys = {load: async () => JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1}, next: null, leaving: []}), save: async text => { w.kept.push(text); }, kept: async () => JSON.stringify({n: 1, key: 'k', copy: 'locked'}), openCopy: async () => JSON.stringify(copy), keep: async (name, text) => { w.kept.push(text); }, forget: async () => {}, random: count => new Uint8Array(count), lockPress: async () => new Uint8Array(8)};
-  const c = createConnection({keys, call, now: () => NOW});
+  const c = createConnection({keys, call, now: () => now});
   await c.load(); await c.tick(); await settle();
   return Object.assign(c, {w});
 }
 const shownIds = c => c.view().lists.jobs.map(one => one.id);
 
-test('a connected phone shows the store\'s lists, and the computer\'s copy when that one is newer than what the computer pushed there', async () => {
+test('a connected phone shows the store\'s lists', async () => {
   const newer = await phone('2026-12-30T08:00:00.000Z', full([job('server', 0)]));
   assert.deepEqual([shownIds(newer), newer.view().stored, newer.view().made, newer.view().got], [['server'], true, MADE, new Date(NOW).toISOString()]);
-  const older = await phone('2026-12-31T08:01:00.000Z', full([job('server', 0)]));
-  assert.deepEqual([shownIds(older), older.view().stored], [['computer'], false]);
+});
+const row = (id, step) => ({list: 'applying', id, order: 0, role: `Role ${id}`, company: 'Example Robotics', place: '', fit: null, step, section: '', mark: '', sent: step === 'sent' ? '2026-12-31' : '', form: ''});
+test('a copy made seconds after the last push, then the computer off for two days: the store is shown', async () => {
+  const c = await phone('2026-12-31T08:00:05.000Z', full([job('server', 0), row('x', 'sent')]), NOW + 2 * 86400_000);
+  assert.deepEqual([shownIds(c), c.view().stored, c.view().lists.steps.sent[0].rows.map(one => one.id)], [['server'], true, ['x']]);
+});
+test('pushes to the store failed for hours while the copy went on: the copy is shown, with what the server knows was sent', async () => {
+  const c = await phone('2026-12-31T13:00:00.000Z', full([job('server', 0), row('a', 'sent'), row('b', 'needs')]), Date.parse('2026-12-31T13:05:00.000Z'), [row('a', 'ready'), row('c', 'ready')]);
+  const {steps} = c.view().lists, of = step => step.flatMap(group => group.rows.map(one => one.id));
+  assert.deepEqual([shownIds(c), c.view().stored, of(steps.ready), of(steps.sent), of(steps.needs)], [['computer'], false, ['c'], ['a'], []]);
+});
+test('half an hour is not yet clearly newer', async () => {
+  for (const [copied, stored] of [['2026-12-31T08:30:00.000Z', true], ['2026-12-31T08:30:01.000Z', false]]) {
+    const c = await phone(copied, full([job('server', 0)]));
+    assert.equal(c.view().stored, stored, copied);
+  }
 });
 test('a store the computer never pushed to leaves its copy on the screen', async () => {
   const c = await phone(MADE, full([job('server', 0)], {made: ''}));
