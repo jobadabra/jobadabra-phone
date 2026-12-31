@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createConnection} from '../lib/connection.mjs';
-import {awayOf, freshLine} from '../lib/copy.mjs';
+import {ageLine, awayOf, freshLine} from '../lib/copy.mjs';
 import {createStore} from '../lib/store.mjs';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
@@ -67,6 +67,41 @@ test('the app comes back to the front: a phone allowed meanwhile is asked about 
   s.store.retry();
   assert.equal(await s.store.see('t'), 'changed');
   assert.deepEqual(ids(s.store), ['a']);
+});
+/** Looks every second for `seconds`; -> the second of each ask. */
+async function asksOver(s, seconds) {
+  const at = [];
+  for (let second = 0; second <= seconds; second++) { const had = s.asked.length; s.now = NOW + second * 1000; await s.store.see('t'); if (s.asked.length > had) at.push(second); }
+  return at;
+}
+test('not given access yet: asked again after 15 s, 30 s, 1, 2 and 5 minutes, then only every 10', async () => {
+  for (const error of ['not allowed', 'no consent']) {
+    const s = server({status: 403, ok: false, error});
+    assert.deepEqual(await asksOver(s, 1725), [0, 15, 45, 105, 225, 525, 1125, 1725], error);
+  }
+});
+test('the quick asks start over when the app is opened again, when the pairing changes, and after access was had and taken away', async () => {
+  const no = {status: 403, ok: false, error: 'not allowed'};
+  for (const again of ['retry', 'clear']) {
+    const s = server(no);
+    await asksOver(s, 600);
+    s.store[again]();
+    const had = s.asked.length;
+    for (const [second, asked] of [[601, 1], [615, 1], [616, 2]]) { s.now = NOW + second * 1000; await s.store.see('t'); assert.equal(s.asked.length - had, asked, `${again} at ${second}`); }
+  }
+  const s = server(no, no, no, full([job('a', 0)]), no);
+  await asksOver(s, 105);   // three refusals, then given at the fourth ask
+  assert.deepEqual(ids(s.store), ['a']);
+  for (const [second, asked] of [[106, 5], [120, 5], [121, 6]]) { s.now = NOW + second * 1000; await s.store.see('t'); assert.equal(s.asked.length, asked, `at ${second}`); }
+});
+test('every tab says how old the computer\'s last send is, not when our server last answered', () => {
+  const got = new Date(NOW + 60 * 60_000).toISOString(), now = Date.parse(got);
+  assert.equal(ageLine({made: MADE, got, stored: true}, now), freshLine(MADE, now));
+  assert.equal(ageLine({made: '', got, stored: true}, now), 'Updated just now', 'jobs the server built before the computer ever sent');
+  assert.equal(ageLine({made: MADE, got: '', stored: false}, now), freshLine(MADE, now));
+  assert.equal(ageLine({made: '', got: '', stored: false}, now), '');
+  const screen = readFileSync(new URL('../screens/Connect.js', import.meta.url), 'utf8') + readFileSync(new URL('../screens/Home.js', import.meta.url), 'utf8');
+  assert.ok(screen.includes('fresh={ageLine(view)}') && !screen.includes('focusFresh') && !screen.includes('view.got'));
 });
 test('the yes taken back, or a phone not given the account\'s copy: what was read is dropped and read again from the start', async () => {
   for (const error of ['no consent', 'not allowed']) {
