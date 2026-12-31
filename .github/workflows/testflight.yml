@@ -1,7 +1,8 @@
 # A signed build of the app for TestFlight, so the iPhone gets it without a cable. OFF until the repository variable TESTFLIGHT is "on"; docs/testflight.md says what to create first.
 # Runs when a merge may change the app's native parts, once a month (a TestFlight build lasts 90 days), and by hand. JavaScript changes need no build: phone-updates.yml sends them.
 # Safety: the Apple key can manage the whole Apple team. It is a secret of the environment `testflight`, which only main may use; this never runs for a pull request.
-# The app is compiled unsigned first, so the key is on the machine only for the last step, which signs and uploads.
+# Two jobs, so the key never shares a machine with a package script: `build` installs and compiles unsigned, with no environment and no secret;
+# `upload` starts on a fresh machine, checks out nothing, runs no npm, pod or repository script, checks what it was handed, signs and uploads.
 name: TestFlight
 on:
   push:
@@ -13,11 +14,13 @@ on:
 permissions: {contents: read}
 concurrency: {group: testflight, cancel-in-progress: false}
 jobs:
-  upload:
+  build:
     if: vars.TESTFLIGHT == 'on' && github.repository == 'jobadabra/jobadabra-phone' && github.ref == 'refs/heads/main'
-    environment: testflight
     runs-on: macos-latest   # the same system as phone-updates.yml, so updates reach this build (same fingerprint)
     timeout-minutes: 60
+    outputs:
+      checksum: ${{ steps.pack.outputs.checksum }}
+      fingerprint: ${{ steps.print.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -25,7 +28,8 @@ jobs:
         with: {node-version: 22}
       - run: npm ci --no-audit --no-fund
       - name: The fingerprint an update would be published with
-        run: echo "PUBLISHED=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"
+        id: print
+        run: echo "fingerprint=$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_OUTPUT"
       - run: npx expo prebuild -p ios --no-install
       - run: pod install
         working-directory: ios
@@ -37,10 +41,31 @@ jobs:
           xcodebuild -workspace Jobadabra.xcworkspace -scheme Jobadabra -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Jobadabra.xcarchive" COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO archive | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|ARCHIVE ' || true
           grep -q 'ARCHIVE SUCCEEDED' "$RUNNER_TEMP/build.log"
-      - name: The built app has that same fingerprint
+      - name: Pack the archive
+        id: pack
         run: |
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/archive.tgz" Jobadabra.xcarchive
+          echo "checksum=$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with: {name: archive, path: "${{ runner.temp }}/archive.tgz", retention-days: 1, if-no-files-found: error}
+  upload:
+    needs: build
+    if: vars.TESTFLIGHT == 'on' && github.repository == 'jobadabra/jobadabra-phone' && github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4; a commit, not a tag: this job holds the key
+        with: {name: archive, path: "${{ runner.temp }}"}
+      - name: It is the archive the build made, with the fingerprint updates are published with
+        env:
+          CHECKSUM: ${{ needs.build.outputs.checksum }}
+          FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+        run: |
+          [ -n "$CHECKSUM" ] && [ "$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" = "$CHECKSUM" ]
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/archive.tgz"
           built="$(cat "$(find "$RUNNER_TEMP/Jobadabra.xcarchive" -name fingerprint -type f | head -1)")"
-          [ -n "$built" ] && [ "$built" = "$PUBLISHED" ]
+          [ -n "$built" ] && [ "$built" = "$FINGERPRINT" ]
       - name: Sign and upload
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
