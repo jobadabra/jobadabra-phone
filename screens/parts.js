@@ -74,7 +74,7 @@ export function Source({title, when, tone}) {
 }
 export function Offline() {
   const c = useTheme();
-  return <Card tone="warn" style={styles.offline}><Icon name="globe" color={c.warn} /><View style={styles.grow}><T style={styles.strong}>No connection</T><Muted>Check your internet. Jobadabra connects again by itself.</Muted></View></Card>;
+  return <Card tone="warn" style={styles.offline}><Icon name="globe" color={c.warn} /><View style={styles.grow}><T style={styles.strong}>Can’t reach Jobadabra</T><Muted>Your internet or our server is not answering. It connects again by itself.</Muted></View></Card>;
 }
 export function Empty({icon, title, text}) {
   const c = useTheme();

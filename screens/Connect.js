@@ -137,7 +137,7 @@ export default function Connect({openForm, onLink, start}) {
     'no-code': () => <Message icon="clock" title="This code no longer works" text={`Each code works once, for 10 minutes. ${WAY}`}>{again}{close}</Message>,
     ended: () => <Message icon="clock" title="Not connected" text={`The request was refused on your computer, or its 10 minutes are over. ${WAY}`}>{again}{close}</Message>,
     failed: () => <Message icon="key" title="Not connected" text={`The keys of this phone and your computer did not fit, so Jobadabra stopped. ${WAY}`}>{again}{close}</Message>,
-    'no-net': () => <Message icon="globe" title="No connection" text="Check your internet, then try again."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
+    'no-net': () => <Message icon="globe" title="Can’t reach Jobadabra" text="Your internet or our server is not answering. Try again."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     refused: () => <Message icon="globe" title="That did not work just now" text="Our server could not take the request. Try again in a few minutes."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     stopped: () => <Message icon="key" title="This phone was disconnected" text="It was disconnected on your computer. Your lists are no longer on this phone.">{again}{close}</Message>,
     'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
