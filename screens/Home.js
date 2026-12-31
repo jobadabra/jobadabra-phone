@@ -17,9 +17,10 @@ const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
 
 /**
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses.
+ * `focusFresh`: Focus's own line, where it is older than the other lists (the computer alone works Focus out).
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, openForm, onSub, onPhone, under = false, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, focusFresh = fresh, save, dismiss, openForm, onSub, onPhone, under = false, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false);
   const {next, jobs, steps, saved, dismissed, kept = {}} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
@@ -27,7 +28,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   const common = {state, fresh, onSub, onPhone, openForm, openJob: setOpen};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? setOpen(item.job) : web(item.does));
   const screens = {
-    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} />,
+    Focus: () => <Focus {...common} fresh={focusFresh} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, save}} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={row => setOpen({...row, fits: [], check: []})} />,
   };
