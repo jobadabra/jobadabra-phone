@@ -67,7 +67,9 @@ jobs:
           FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
           STORE_BUILD: ${{ vars.STORE_BUILD }}   # no updates there, so no fingerprint to compare
         run: |
-          [ -n "$CHECKSUM" ] && [ "$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" = "$CHECKSUM" ]
+          # one test per line: under bash -e a failure left of && does not stop the step
+          [ -n "$CHECKSUM" ]
+          [ "$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" = "$CHECKSUM" ]
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/archive.tgz"
           [ "$STORE_BUILD" != on ] || exit 0
           built="$(cat "$(find "$RUNNER_TEMP/Jobadabra.xcarchive" -name fingerprint -type f | head -1)")"

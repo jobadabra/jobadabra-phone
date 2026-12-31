@@ -51,11 +51,14 @@ jobs:
         if: matrix.store == '1'
         run: |
           app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app"
-          ! grep -rq MobileSocket "$app"
+          [ -d "$app" ] || { echo "no built app at $app"; exit 1; }
+          if grep -rq MobileSocket "$app"; then echo "lending is still in the store build"; exit 1; fi
           [ "$(plutil -extract EXUpdatesEnabled raw "$app/Expo.plist")" = false ]
       - name: The built app has that same fingerprint
         if: matrix.store != '1'
         run: |
+          # the check above is only worth something if the name is there to find in a build that lends
+          grep -rq MobileSocket "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app"
           built="$(cat "$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/Jobadabra.app" -name fingerprint -type f | head -1)")"
           echo "published with: $PUBLISHED"; echo "built app:      $built"
           [ -n "$built" ] && [ "$built" = "$PUBLISHED" ]
