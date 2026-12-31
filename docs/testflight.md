@@ -16,6 +16,9 @@ The workflow `.github/workflows/testflight.yml` signs the app and uploads it to 
 5. App Store Connect → Users and Access → Integrations → App Store Connect API: Request Access (Account Holder), then Team Keys → +,
    name `GitHub TestFlight`, access **Admin** (why, and a narrower way, below). Download the `.p8` file: Apple offers it once.
 6. App Store Connect → the app → TestFlight → Internal Testing → +: a group with yourself, automatic distribution on.
+
+**Before step 7:** the follow-up that splits the workflow into two jobs is merged, so that no package script shares a machine with the key.
+
 7. GitHub → jobadabra-phone → Settings → Environments → New `testflight`, deployment branches: `main` only.
    Secrets: `ASC_KEY_P8` (the whole file's text), `ASC_KEY_ID`, `ASC_ISSUER_ID`. Variable: `APPLE_TEAM_ID` (Membership details → Team ID).
 8. Settings → Secrets and variables → Actions → Variables → repository variable `TESTFLIGHT` = `on`.
