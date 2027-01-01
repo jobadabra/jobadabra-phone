@@ -144,7 +144,7 @@ test('Focus lists no job twice: with a step under Up next (a reply came, so it w
 });
 test('Focus draws them in order: Needs you, Up next, Ready to send, new strong matches', () => {
   const focus = read('screens/Focus.js'), at = text => focus.indexOf(text);
-  const order = ['section(\'Needs you\'', '>Up next<', 'section(\'Ready to send\'', 'New strong matches<'].map(at);
+  const order = ['section(\'Needs you\'', '>Up next<', 'section(\'Ready to send\'', 'Strong matches to look at<'].map(at);
   assert.deepEqual([order.includes(-1), [...order].sort((a, b) => a - b)], [false, order]);
   assert.match(focus, /const none = !next\.length && !needs\.total && !ready\.total && !matches\.length && !mail\.length;/, 'never "Nothing needs you" over one that does');
 });
