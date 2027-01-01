@@ -423,3 +423,13 @@ test('one press is never on its way twice, and one made meanwhile goes right aft
   release(); await look; await settle();
   assert.deepEqual([posts(), one.presses.size], [2, 2]);
 });
+test('a press made while a look is under way is not left for the next one', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy(made(), 5); await p.tick();
+  for (let n = 0; n < 60; n++) {   // pressed at every step of a look that has nothing to send
+    const look = p.tick();
+    for (let turn = 0; turn < n; turn++) await null;
+    await p.press(n % 2 ? 'unsave' : 'save', 'a'); await look; await settle();
+    assert.equal(one.presses.size, n + 1, `pressed ${n} steps into a look`);
+  }
+});
