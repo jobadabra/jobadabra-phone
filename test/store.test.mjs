@@ -215,7 +215,7 @@ function livePhone(answers, file = {text: ''}) {
   const keys = {load: async () => file.known || saved, save: async text => { file.known = text; }, kept: async () => s.file.text || null, keep: async (_, text) => { s.file.text = text; },
     forget: async () => { s.file.text = ''; s.forgot++; }, random: n => new Uint8Array(n).fill(++s.count), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
   s.count = 0;
-  s.call = async (method, path, {body} = {}) => { asked.push(path); if (body) sent.push(body); const key = Object.keys(s.answers).find(each => path.startsWith(each)); return s.answers[key] || {status: 404}; };
+  s.call = async (method, path, {body} = {}) => { asked.push(path); if (body) sent.push(body); const key = Object.keys(s.answers).find(each => path.startsWith(each)); if (typeof s.answers[key] === 'function') return s.answers[key](body); return s.answers[key] || {status: 404}; };
   s.phone = createConnection({keys, call: s.call, now: () => s.now});
   s.look = async () => { await s.phone.tick(); await settle(); };
   return s;
@@ -328,4 +328,14 @@ test('Done is nothing without the live database or a step that names its applica
   await s.phone.load(); await s.look(); s.sent.length = 0;
   await s.phone.press('replied', 'nobody'); await settle();
   assert.deepEqual(s.sent, []);
+});
+test('live: a press our site calls malformed does not hold back the ones after it', async () => {
+  const step = app => ({kind: 'reply', app, title: `reply ${app}`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1'), step('app-2')]}, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('replied', 'app-1'); await s.phone.press('replied', 'app-2'); s.phone.left(); await settle();
+  s.answers = {...s.answers, act: body => (body.job === 'app-1' ? {status: 400, ok: false, error: 'bad body'} : {status: 200, ok: true, rev: 'r2'})};
+  s.sent.length = 0;
+  await s.look();
+  assert.deepEqual(s.sent.map(body => body.job), ['app-1', 'app-2']);
 });
