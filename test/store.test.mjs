@@ -207,28 +207,30 @@ test('nothing about the store is logged or written', () => {
   assert.ok(!/console\.|keys\.|AsyncStorage|FileSystem/.test(source));
 });
 
-/** A phone already connected, in live mode. `answers`: what our site says, by path; 0 = no internet. */
+/** A phone already connected, whose account has moved (`moved: true` on the store's answers). `answers`: what our site says, by path; 0 = no internet. */
 function livePhone(answers, file = {text: ''}) {
   const asked = [], sent = [];
   const s = {asked, sent, file, answers, now: NOW, forgot: 0};
   const saved = JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k'}, next: null, leaving: []});
-  const keys = {load: async () => saved, save: async () => {}, kept: async () => s.file.text || null, keep: async (_, text) => { s.file.text = text; },
+  const keys = {load: async () => file.known || saved, save: async text => { file.known = text; }, kept: async () => s.file.text || null, keep: async (_, text) => { s.file.text = text; },
     forget: async () => { s.file.text = ''; s.forgot++; }, random: n => new Uint8Array(n).fill(++s.count), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
   s.count = 0;
   s.call = async (method, path, {body} = {}) => { asked.push(path); if (body) sent.push(body); const key = Object.keys(s.answers).find(each => path.startsWith(each)); return s.answers[key] || {status: 404}; };
-  s.phone = createConnection({keys, call: s.call, now: () => s.now, liveData: true});
+  s.phone = createConnection({keys, call: s.call, now: () => s.now});
   s.look = async () => { await s.phone.tick(); await settle(); };
   return s;
 }
 const FOCUS = {status: 200, ok: true, rev: 'f1', items: [{kind: 'reply', title: 'Reply to Quarry', company: 'Quarry', line: '', due: '', tone: 'info', button: '', link: '', job: ''}]};
-const ONLINE = {store: full([job('a', 0)]), '/api/store/focus': FOCUS};
+const ONLINE = {store: full([job('a', 0)], {moved: true}), '/api/store/focus': FOCUS};
 
 test('live: only our server is read, Focus is the site\'s own, and nothing says "from your computer"', async () => {
   const s = livePhone(ONLINE);
   await s.phone.load(); await s.look();
   const view = s.phone.view();
   assert.deepEqual([view.lists.jobs.map(one => one.id), view.lists.next.map(one => one.title), view.made, view.away, view.live, view.asOf], [['a'], ['Reply to Quarry'], '', null, null, '']);
-  assert.deepEqual(s.asked, ['store', '/api/store/focus']);
+  s.asked.length = 0;
+  s.now += 20_000; await s.look();
+  assert.deepEqual(s.asked, ['store?after=r1', '/api/store/focus']);
 });
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
@@ -241,7 +243,7 @@ test('live: with no internet the last answer shows after a restart, marked with 
   assert.match(ageLine(view), /^As of \d{1,2} \w{3}, \d\d:\d\d$/);
 });
 test('live: the yes taken back or this phone disconnected removes what was kept', async () => {
-  for (const reply of [{status: 403, ok: false, error: 'no consent'}, {status: 410, ok: false, error: 'disconnected'}]) {
+  for (const reply of [{status: 401}, {status: 403, ok: false, error: 'no consent'}, {status: 410, ok: false, error: 'disconnected'}]) {
     const s = livePhone(ONLINE);
     await s.phone.load(); await s.look();
     assert.ok(s.file.text);
@@ -263,4 +265,29 @@ test('live: Save is written straight to the database; "gone" ends it, no interne
   await s.phone.press('save', 'a'); await settle(); await s.look();
   assert.equal(s.sent.length, 3);
   assert.deepEqual(s.phone.view().lists.saved, []);
+});
+test('an answer without `moved` is the old way: the copy is asked for and nothing of the server\'s is kept; moving back removes what was', async () => {
+  const old = livePhone({store: full([job('a', 0)]), lists: {status: 200, ok: true, n: 0}});
+  await old.phone.load(); await old.look(); old.now += 20_000; await old.look();
+  assert.ok(old.asked.includes('lists?after=0') && !old.asked.includes('/api/store/focus'));
+  assert.equal(old.file.text, '');
+  const back = livePhone(ONLINE);
+  await back.phone.load(); await back.look();
+  assert.ok(back.file.text);
+  back.answers = {store: full([job('a', 0)], {rev: 'r2'}), lists: {status: 200, ok: true, n: 0}};
+  back.now += 61_000; await back.look();
+  assert.equal(back.file.text, '');
+});
+test('Save and Dismiss of one job pressed with no internet end as the last one pressed', async () => {
+  for (const order of [['save', 'dismiss'], ['dismiss', 'save'], ['save', 'unsave', 'dismiss', 'save']]) {
+    const s = livePhone({...ONLINE, act: {status: 0}});
+    await s.phone.load(); await s.look();
+    for (const what of order) { await s.phone.press(what, 'a'); await settle(); }
+    s.phone.left(); await settle();
+    s.sent.length = 0;
+    s.answers = {...ONLINE, act: {status: 200, ok: true, rev: 'r2'}};
+    await s.look(); await settle();
+    assert.equal(s.sent.at(-1)?.what, order.at(-1), order.join(' '));
+    assert.equal(s.sent.filter(one => one.what !== order.at(-1)).length, 0, 'nothing pressed before it arrives after it');
+  }
 });
