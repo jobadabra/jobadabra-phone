@@ -11,7 +11,7 @@ test('headings, lists and bold come out as such, without their marks', () => {
 });
 test('a link is its words and its address as text; HTML tags are dropped, their words kept', () => {
   assert.deepEqual(plain(blocksOf('See [our page](https://example.com/jobs).\n<p>Hello <b>there</b></p><script>x()</script>')),
-    [['text', 'See our page (https://example.com/jobs).'], ['text', 'Hello there'], ['text', 'x()']]);
+    [['text', 'See our page (https://example.com/jobs).'], ['text', 'Hello there']]);   // what a script or style holds is not the posting's words
 });
 test('odd and old postings stay readable: a lone mark, an unclosed bold, a number in a sentence, C# and an empty one', () => {
   assert.deepEqual(plain(blocksOf('**Open\n#1 team in C# and <5 years\nSince 2019. We grew.\n#\n- ')), [['text', '**Open'], ['text', '#1 team in C# and <5 years'], ['text', 'Since 2019. We grew.'], ['text', '#']]);
@@ -21,4 +21,8 @@ test('a very long hostile line is read quickly', () => {
   const at = Date.now();
   blocksOf(`${'*'.repeat(6000)}${'['.repeat(6000)}<${' '.repeat(6000)}`);
   assert.ok(Date.now() - at < 500);
+});
+test('no link loses its address: an HTML link, an address in angle brackets, an e-mail in them', () => {
+  assert.deepEqual(plain(blocksOf('<a class="b" href="https://example.com/a">Apply here</a>\nOr at <https://example.com/b> or <jobs@example.com>\n<style>p {color: red}</style>Done')),
+    [['text', 'Apply here (https://example.com/a)'], ['text', 'Or at https://example.com/b or jobs@example.com'], ['text', 'Done']]);
 });
