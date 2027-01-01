@@ -65,3 +65,8 @@ test('VoiceOver can reach Save and Dismiss on a job card: the card is not one it
   assert.match(words, /<\/View>\n\s+<View style=\{\[styles\.row, \{gap: 8, marginTop: 8\}\]\}>/, 'the buttons stand outside the part that opens the job');
   assert.match(buttons, /label=\{saved\.includes/);
 });
+test('Back from a job returns to the same place in the list: the list stays on the screen underneath', () => {
+  const home = read('screens/Home.js');
+  assert.match(home, /<View style=\{\[styles\.grow, open && \{display: 'none'\}\]\}>\{screens\[tab\]\(\)\}<\/View>/);
+  assert.match(home, /\{open \? <Job [^\n]*\/> : null\}/);
+});
