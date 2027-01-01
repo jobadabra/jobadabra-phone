@@ -51,7 +51,8 @@ const DRAWS = /^(screens\/|App\.js$|FormFlow\.js$)/;
 /** -> what is wrong with the pictures of a pull request's text, or ''. */
 export function picturesMissing(changed, body) {
   const drawn = (changed || []).find(file => DRAWS.test(file)), text = String(body || '');
-  if (!drawn || /^\W*No visible change: \S/im.test(text)) return '';
+  // The layout tool puts the line in small print, so its tags are read past.
+  if (!drawn || /^\W*No visible change: \S/im.test(text.replace(/<\/?sub>/gi, ''))) return '';
   // A picture counts only in the screens' own table: one elsewhere in the text is not a before and after.
   const table = /^\|\s*What changed\s*\|\s*Before\s*\|\s*After\s*\|.*\n((?:\|.*(?:\n|$))+)/im.exec(text.replace(/\r/g, ''))?.[1] || '';
   if (/!\[|<img /.test(table)) return '';
