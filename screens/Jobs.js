@@ -1,7 +1,7 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
 import {useEffect, useRef, useState} from 'react';
 import {PanResponder, Pressable, ScrollView, TextInput, View, useWindowDimensions} from 'react-native';
-import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
+import {GROWS, Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
@@ -33,7 +33,7 @@ function Tabs({only, setOnly}) {
 /** Narrows the list as it is typed. The cross that empties it is the iPhone's own. */
 function Search({query, setQuery}) {
   const c = useTheme();
-  return <TextInput value={query} onChangeText={setQuery} placeholder="Search title, company or place" accessibilityLabel="Search title, company or place" placeholderTextColor={c.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="always"
+  return <TextInput maxFontSizeMultiplier={GROWS} value={query} onChangeText={setQuery} placeholder="Search title, company or place" accessibilityLabel="Search title, company or place" placeholderTextColor={c.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="always"
     style={{borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, borderRadius: 12, paddingHorizontal: 14, minHeight: 44, fontSize: 16, color: c.ink}} />;
 }
 

@@ -4,7 +4,9 @@ import {logoOf} from '../lib/lists.mjs';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 
-export const T = ({style, children, ...more}) => { const c = useTheme(); return <Text style={[{color: c.ink, fontSize: 15, lineHeight: 21}, style]} {...more}>{children}</Text>; };
+/** Text grows with the iPhone's setting up to the top of its normal slider, not to the accessibility sizes (owner, 1 January 2027: "we should not allow for such big fontsize"). */
+export const GROWS = 1.35;
+export const T = ({style, children, ...more}) => { const c = useTheme(); return <Text maxFontSizeMultiplier={GROWS} style={[{color: c.ink, fontSize: 15, lineHeight: 21}, style]} {...more}>{children}</Text>; };
 export const Muted = ({style, children, ...more}) => { const c = useTheme(); return <T style={[{color: c.muted, fontSize: 14, lineHeight: 20}, style]} {...more}>{children}</T>; };
 export const Name = ({children}) => <T style={styles.name}>{children}</T>;
 

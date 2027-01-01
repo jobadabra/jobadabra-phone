@@ -56,7 +56,7 @@ function Opening({still}) {
     <View style={{flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center'}} accessible accessibilityLabel="Jobadabra, Opening…">
       <Image source={require('../assets/icon.png')} style={{width: 88, height: 88, borderRadius: 20}} accessibilityIgnoresInvertColors />
       <View style={{position: 'absolute', top: '50%', left: 28, right: 28, marginTop: 60, alignItems: 'center', gap: 16}}>
-        <T numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6} style={[styles.h1, {textAlign: 'center'}]}>Jobadabra</T>
+        <T numberOfLines={1} adjustsFontSizeToFit style={[styles.h1, {textAlign: 'center'}]}>Jobadabra</T>
         {still === false ? <ActivityIndicator color={c.muted} /> : null}
         {still || late ? <Muted style={{fontSize: 17, textAlign: 'center'}}>Opening…</Muted> : null}
       </View>
