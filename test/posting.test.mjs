@@ -26,3 +26,11 @@ test('no link loses its address: an HTML link, an address in angle brackets, an 
   assert.deepEqual(plain(blocksOf('<a class="b" href="https://example.com/a">Apply here</a>\nOr at <https://example.com/b> or <jobs@example.com>\n<style>p {color: red}</style>Done')),
     [['text', 'Apply here (https://example.com/a)'], ['text', 'Or at https://example.com/b or jobs@example.com'], ['text', 'Done']]);
 });
+test('a link whose words are formatted, or whose address is unquoted, keeps it', () => {
+  assert.deepEqual(plain(blocksOf('<a href="https://example.com/a"><b>Apply</b> now</a>\n<a href=https://example.com/b>Or here</a>')), [['text', 'Apply now (https://example.com/a)'], ['text', 'Or here (https://example.com/b)']]);
+});
+test('thousands of script tags that never close are read quickly', () => {
+  const at = Date.now();
+  blocksOf('<script>'.repeat(40_000));
+  assert.ok(Date.now() - at < 500);
+});
