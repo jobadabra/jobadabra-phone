@@ -96,7 +96,7 @@ export function Loading({height = 130}) {
 export const Count = ({n, quiet}) => { const c = useTheme(); return <View style={[styles.count, {backgroundColor: quiet ? c.infoSoft : c.warnSoft}]}><T maxFontSizeMultiplier={1.2} style={[styles.pillText, {color: quiet ? c.info : c.warn}]}>{n}</T></View>; };
 
 export const styles = StyleSheet.create({
-  grow: {flex: 1, minWidth: 0}, row: {flexDirection: 'row', alignItems: 'center', gap: 12}, center: {alignItems: 'center', justifyContent: 'center'}, dim: {opacity: 0.65}, strong: {fontWeight: '600'},
+  grow: {flex: 1, minWidth: 0}, row: {flexDirection: 'row', alignItems: 'center', gap: 12}, center: {alignItems: 'center', justifyContent: 'center'}, dim: {opacity: 0.65}, shrink: {flexShrink: 1}, strong: {fontWeight: '600'},
   list: {paddingHorizontal: 16, paddingBottom: 20, gap: 12},
   phone: {position: 'absolute', right: 16, top: 8},
   head: {paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12}, h1: {fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6}, sub: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20},

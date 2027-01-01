@@ -33,19 +33,26 @@ export function Applying({away, state, fresh, steps, step, setStep, openForm, op
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
           {countOf(groups) ? <Muted style={{marginHorizontal: 4}}>{step === 'filling' && groups.every(group => group.rows.every(row => row.waiting)) ? 'Your computer fills these when Jobadabra is open on it.' : now.lead}</Muted> : null}
-          {groups.map((group, g) => (
-            <Card key={group.title || g} style={{paddingVertical: 0}}>
-              {group.title ? <View style={[styles.row, {gap: 8, paddingTop: 13, paddingBottom: 9}]}><T style={styles.h3} accessibilityRole="header">{group.title}</T>{group.count ? <Count n={group.rows.length} /> : null}</View> : null}
-              {group.rows.map((row, n) => {
-                const inside = <><Logo company={row.company} /><View style={styles.grow}><Name>{row.title}</Name>{row.lines.map(line => <Muted key={line}>{line}</Muted>)}
-                  {row.mark || row.held ? <View style={styles.does}>{row.mark ? <View style={[styles.row, {gap: 5}]}><Icon name={row.mark[0]} color={c[row.mark[2]]} size={15} /><T style={[styles.pillText, {color: c[row.mark[2]]}]}>{row.mark[1]}</T></View> : null}{row.held ? <Button text="Open filled form" style={styles.right} off={off} onPress={openForm} /> : null}</View> : null}</View>
-                  {row.held ? null : <Icon name="chevron" color={c.muted} size={18} style={{alignSelf: 'center'}} />}</>;
-                return <Pressable key={row.id} accessible={!row.held} accessibilityRole={row.held ? undefined : 'button'} onPress={() => openJob(row)} style={({pressed}) => [styles.row, {alignItems: 'flex-start', paddingVertical: 12, borderTopWidth: n || group.title ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>{inside}</Pressable>;
-              })}
-            </Card>))}
+          {groups.map((group, g) => <Group key={group.title || g} group={group} openJob={openJob} off={off} openForm={openForm} />)}
         </ScrollView>
       )}
     </View>
+  );
+}
+
+/** One card of application rows, under its title when it has one. A press on a row opens its job. Focus draws the same card. */
+export function Group({group, openJob, off, openForm}) {
+  const c = useTheme();
+  return (
+    <Card style={{paddingVertical: 0}}>
+      {group.title ? <View style={[styles.row, {gap: 8, paddingTop: 13, paddingBottom: 9}]}><T style={[styles.h3, styles.shrink]} accessibilityRole="header">{group.title}</T>{group.count ? <Count n={group.total ?? group.rows.length} /> : null}</View> : null}
+      {group.rows.map((row, n) => {
+        const inside = <><Logo company={row.company} /><View style={styles.grow}><Name>{row.title}</Name>{row.lines.map(line => <Muted key={line}>{line}</Muted>)}
+          {row.mark || row.held ? <View style={styles.does}>{row.mark ? <View style={[styles.row, {gap: 5}]}><Icon name={row.mark[0]} color={c[row.mark[2]]} size={15} /><T style={[styles.pillText, {color: c[row.mark[2]]}]}>{row.mark[1]}</T></View> : null}{row.held ? <Button text="Open filled form" style={styles.right} off={off} onPress={openForm} /> : null}</View> : null}</View>
+          {row.held ? null : <Icon name="chevron" color={c.muted} size={18} style={{alignSelf: 'center'}} />}</>;
+        return <Pressable key={row.id} accessible={!row.held} accessibilityRole={row.held ? undefined : 'button'} onPress={() => openJob(row)} style={({pressed}) => [styles.row, {alignItems: 'flex-start', paddingVertical: 12, borderTopWidth: n || group.title ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>{inside}</Pressable>;
+      })}
+    </Card>
   );
 }
 

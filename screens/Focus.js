@@ -1,12 +1,22 @@
-// Focus: what needs the person today, one next step each, then the new strong matches.
+// Focus: what needs the person today, one next step each, then the applications that wait on them, then the new strong matches.
+// In order: what needs the person, Up next, the filled forms, new strong matches. The whole of the first and third is on Applying: their headings go there.
 import {Pressable, ScrollView, View} from 'react-native';
+import {Group} from './Applying';
 import {Away, Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 
-export function Focus({live, made, away, state, fresh, next, matches, does, openJob, onSub, onPhone}) {
-  const c = useTheme(), off = state === 'offline', mail = live?.mail || [], none = !next.length && !matches.length && !mail.length;
+export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, openJob, openRow, openStep, openForm, onSub, onPhone}) {
+  const c = useTheme(), off = state === 'offline', mail = live?.mail || [];
+  const none = !next.length && !needs.total && !ready.total && !matches.length && !mail.length;
+  const section = (title, step, {groups, total}) => (total ? (
+    <View style={{gap: 10}}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${total}`} onPress={() => openStep(step)} style={({pressed}) => [styles.row, {gap: 8, marginLeft: 4, marginTop: 4}, pressed && styles.dim]}>
+        <T style={[styles.h2, styles.shrink]}>{title}</T><Count n={total} /><Icon name="chevron" color={c.muted} size={18} />
+      </Pressable>
+      {groups.map((group, g) => <Group key={group.title || g} group={group} openJob={openRow} off={off} openForm={openForm} />)}
+    </View>) : null);
   return (
     <View style={styles.grow}>
       <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
@@ -18,8 +28,9 @@ export function Focus({live, made, away, state, fresh, next, matches, does, open
           {mail.map(one => (
             <Card key={one.id} tone={one.tone}><Name>{one.title}</Name>{one.who ? <Muted>{one.who}</Muted> : null}{one.line ? <T style={{marginTop: 6}}>{one.line}</T> : null}</Card>
           ))}
-          {mail.length && (next.length || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
-          {next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={styles.h2} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
+          {mail.length && (next.length || needs.total || ready.total || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
+          {section('Needs you', 'needs', needs)}
+          {next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={[styles.h2, styles.shrink]} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
           {next.map(item => (
             <Card key={item.id} tone={item.tone === 'neutral' ? undefined : item.tone} style={[styles.row, {alignItems: 'flex-start', paddingVertical: 12}]}>
               <View style={[styles.center, {width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface2}]}><Icon name={item.icon} color={c.ink2} /></View>
@@ -29,7 +40,8 @@ export function Focus({live, made, away, state, fresh, next, matches, does, open
               </View>
             </Card>
           ))}
-          {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={styles.h2} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
+          {section('Ready to send', 'ready', ready)}
+          {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={[styles.h2, styles.shrink]} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
           {matches.length ? <Card style={{paddingVertical: 0}}>{matches.map((job, n) => (
             <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => [styles.row, {paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>
               <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />

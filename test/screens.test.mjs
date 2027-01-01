@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
 import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
-import {countOf, found, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
+import {countOf, found, logoOf, shown, strong, toggled, focusOf} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -128,4 +128,23 @@ test('a new job says New on its card, and the list tells the phone it was looked
   assert.match(read('screens/Home.js'), /unseen=\{unseen\} looked=\{looked\}/);
   assert.match(jobs, /useEffect\(\(\) => \{ looked\?\.\(\); \}, \[there\]\);/);
   assert.equal(jobs.split('<Pill text="New" tone="info" />').length, 3, 'both kinds of card');
+});
+const row = (id, extra) => ({id, title: `Role ${id}`, company: 'Quarry', job: `job ${id}`, lines: [], ...extra});
+const many = {filling: [{rows: [row('f')]}], sent: [{rows: [row('s')]}], needs: [{title: 'One step', count: false, rows: [row('a'), row('b')]}, {title: 'Answer questions', count: true, rows: [row('c'), row('d'), row('e')]}], ready: [{rows: [row('r')]}]};
+test('Focus: what waits on the person, the first few with the whole count; filling and sent ask nothing', () => {
+  const focus = focusOf(many, []);
+  assert.deepEqual(focus.needs.groups.map(group => [group.title, group.rows.map(one => one.id), group.total]), [['One step', ['a', 'b'], 2], ['Answer questions', ['c'], 3]]);
+  assert.deepEqual([focus.needs.total, focus.ready.total], [5, 1]);
+  assert.deepEqual([...focus.taken].sort(), ['job a', 'job b', 'job c', 'job d', 'job e', 'job r'], 'none of these is offered again as a strong match');
+});
+test('Focus lists no job twice: with a step under Up next (a reply came, so it was sent), only that step shows', () => {
+  const focus = focusOf(many, [{id: 'n', role: 'Role a', company: 'Quarry'}, {id: 'm', role: 'Role r', company: 'Another'}]);
+  assert.deepEqual([focus.needs.total, focus.needs.groups[0].rows.map(one => one.id), focus.ready.total], [4, ['b'], 1]);
+  assert.equal(focus.taken.has('job a'), true);
+});
+test('Focus draws them in order: Needs you, Up next, Ready to send, new strong matches', () => {
+  const focus = read('screens/Focus.js'), at = text => focus.indexOf(text);
+  const order = ['section(\'Needs you\'', '>Up next<', 'section(\'Ready to send\'', 'New strong matches<'].map(at);
+  assert.deepEqual([order.includes(-1), [...order].sort((a, b) => a - b)], [false, order]);
+  assert.match(focus, /const none = !next\.length && !needs\.total && !ready\.total && !matches\.length && !mail\.length;/, 'never "Nothing needs you" over one that does');
 });
