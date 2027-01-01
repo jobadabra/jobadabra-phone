@@ -230,7 +230,7 @@ test('live: only our server is read, Focus is the site\'s own, and nothing says 
   assert.deepEqual([view.lists.jobs.map(one => one.id), view.lists.next.map(one => one.title), view.made, view.away, view.live, view.asOf], [['a'], ['Reply to Quarry'], '', null, null, '']);
   s.asked.length = 0;
   s.now += 20_000; await s.look();
-  assert.deepEqual(s.asked, ['store?after=r1', '/api/store/focus']);
+  assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
 });
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
@@ -290,4 +290,17 @@ test('Save and Dismiss of one job pressed with no internet end as the last one p
     assert.equal(s.sent.at(-1)?.what, order.at(-1), order.join(' '));
     assert.equal(s.sent.filter(one => one.what !== order.at(-1)).length, 0, 'nothing pressed before it arrives after it');
   }
+});
+
+test('while the account is being moved on our server, the last lists stay and say when they are from; after it, nothing is said again', async () => {
+  const s = livePhone({...ONLINE});
+  await s.phone.load(); await s.look();
+  const before = s.phone.view().lists;
+  assert.equal(s.phone.view().asOf, '');
+  s.answers = {store: {status: 503, ok: false, error: 'moving'}};
+  s.now += 61_000; await s.look(); await s.look();
+  assert.deepEqual(s.phone.view().lists, before);
+  assert.match(s.phone.view().asOf, /^As of /);
+  s.answers = {...ONLINE}; s.now += 61_000; await s.look();
+  assert.equal(s.phone.view().asOf, '');
 });
