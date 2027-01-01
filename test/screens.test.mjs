@@ -102,3 +102,9 @@ test('opening a job puts the keyboard away: the list with the search field stays
   assert.match(home, /const openJob = job => \{ Keyboard\.dismiss\(\); setOpen\(job\); \};/);
   assert.ok(!/openJob: setOpen|setOpen\(jobs\.find|setOpen\(item\.job\)/.test(home), 'every way into a job goes through it');
 });
+test('a job with a field missing does not match the word for nothing', () => {
+  const jobs = [{id: 'a', title: 'Clerk', company: 'Quarry'}, {id: 'b', title: 'Driver', company: null, place: undefined}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual([ids('undef'), ids('null'), ids('un')], [[], [], []]);
+  assert.deepEqual([ids('clerk quarry'), ids('driver')], [['a'], ['b']]);
+});
