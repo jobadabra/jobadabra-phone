@@ -108,3 +108,12 @@ test('a job with a field missing does not match the word for nothing', () => {
   assert.deepEqual([ids('undef'), ids('null'), ids('un')], [[], [], []]);
   assert.deepEqual([ids('clerk quarry'), ids('driver')], [['a'], ['b']]);
 });
+
+test('a Dismiss can be undone from a bar over the list, and VoiceOver hears it', () => {
+  const home = read('screens/Home.js');
+  assert.match(home, /\{undo && !open \? <Undo key=\{undo\} onPress=\{onUndo\} \/> : null\}/);
+  assert.match(home, /announceForAccessibility\('Dismissed\.'\)/);
+  assert.match(home, />Dismissed\.</);
+  assert.match(home, /<Button text="Undo"/);
+  assert.match(read('screens/Connect.js'), /undo=\{view\.undo\} onUndo=\{\(\) => at\.undo\(\)\}/);
+});

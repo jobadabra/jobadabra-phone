@@ -529,3 +529,55 @@ test('Disconnect does not remove a connection that replaced the one it was press
   assert.equal(p.view().screen, 'connected');
   release(); await settle();
 });
+
+const dismissing = async (more = {}) => {
+  const w = world(), keys = phoneKeys(), c = createConnection({keys, call: w.call, undoMs: 40, ...more});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  const dismissed = () => p.view().lists.dismissed, posts = () => w.calls.filter(call => call === 'POST press').length, stored = () => (JSON.parse(keys.held.get('known')).now.presses || []).map(press => `${press.what} ${press.job}`);
+  return {w, p, one, dismissed, posts, stored};
+};
+const later = () => new Promise(resolve => setTimeout(resolve, 80));
+test('a Dismiss is kept on the phone at once and leaves only when the time to undo it is over', async () => {
+  const {p, dismissed, posts, stored} = await dismissing();
+  await p.press('dismiss', 'a'); await p.tick(); await settle();
+  assert.deepEqual([dismissed(), stored(), posts(), typeof p.view().undo], [['a'], ['dismiss a'], 0, 'string'], 'written down at once, not sent');
+  await later();
+  assert.deepEqual([posts(), p.view().undo], [1, null]);
+});
+test('Undo takes the Dismiss back before it leaves, and what it had replaced goes after all', async () => {
+  const {w, p, dismissed, posts, stored} = await dismissing();
+  w.down = true; await p.press('save', 'a'); await settle(); w.down = false;
+  await p.press('dismiss', 'a'); assert.deepEqual(stored(), ['dismiss a']);
+  await p.undo(); await settle();
+  assert.deepEqual([dismissed(), stored(), p.view().lists.saved, p.view().undo], [[], ['save a'], ['a'], null]);
+  await later();
+  assert.equal(posts(), 2, 'the try without a connection, then the Save: never the Dismiss');
+});
+test('a second Dismiss confirms the first, and leaving the app confirms the last one', async () => {
+  const {p, one, dismissed} = await dismissing({undoMs: 60_000});
+  await p.press('dismiss', 'a'); await p.press('dismiss', 'b'); await settle();
+  assert.deepEqual([dismissed(), one.presses.size], [['a', 'b'], 1], 'the first left, the second can still be undone');
+  p.left(); await settle();
+  assert.deepEqual([one.presses.size, p.view().undo], [2, null]);
+});
+test('an app closed inside the time still sends the Dismiss at its next start', async () => {
+  const {w, p, one} = await dismissing({undoMs: 60_000});
+  await p.press('dismiss', 'a'); await settle();
+  const again = await phone(w, p.keys); await again.tick(); await settle();
+  assert.equal(one.presses.size, 1);
+  p.left(); await settle();   // lets the first app's clock go
+});
+test('while a Dismiss can still be undone, the Apply it takes back does not leave alone', async () => {
+  const {w, p, posts} = await dismissing({undoMs: 60_000});
+  w.down = true; await p.press('apply', 'a'); await settle(); w.down = false;
+  await p.press('dismiss', 'a'); await p.tick(); await settle();
+  assert.equal(posts(), 1, 'only the try without a connection');
+  p.left(); await settle();
+  assert.equal(posts(), 3, 'the Dismiss first, then the Apply');
+});
+test('Disconnect counts a Dismiss that could still be undone, and sends it first', async () => {
+  const {p, one} = await dismissing({undoMs: 60_000});
+  await p.press('dismiss', 'a'); await p.disconnect();
+  assert.equal(one.presses?.size, 1);
+});
