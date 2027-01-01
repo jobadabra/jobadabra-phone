@@ -130,6 +130,26 @@ test('a row\'s ⋯ offers the posting and its way out, and an interview is asked
   alerts[0].buttons[1].onPress(); assert.deepEqual(pressed, [['interview_cancelled', 'app-9']]);
   delete native.ActionSheetIOS; delete native.Alert;
 });
+test('Suggestions rows ask what the Mac asks: notes after "Yes", a confirm after "No", the mail before "I sent the request"; Skip asks nothing', () => {
+  const sheets = [], alerts = [], prompts = [], pressed = [];
+  native.ActionSheetIOS = {showActionSheetWithOptions: (options, chosen) => sheets.push({options, chosen})};
+  native.Alert = {alert: (title, text, buttons) => alerts.push({title, text, buttons}), prompt: (title, text, buttons) => prompts.push({title, text, buttons})};
+  const {Focus} = screen('Focus');
+  const row = (app, acts, more = {}) => ({id: app, icon: 'mic', tone: 'warn', title: app, company: 'Quarry', lines: [], pill: '', button: '', does: '', app, ways: [], acts, ...more});
+  const suggestions = [row('app-1', [{text: 'Yes, it happened', does: 'held', press: 'interview_held'}, {text: 'No', does: 'notheld', press: 'interview_cancelled'}]),
+    row('app-2', [{text: 'Skip', does: 'press', press: 'details_skipped'}]), row('app-3', [{text: 'Ask for feedback', does: 'feedback', press: 'feedback_request'}], {mail: 'https://mail.google.com/m'})];
+  const find = node => (Array.isArray(node) ? node.flatMap(find) : !node || typeof node !== 'object' ? [] : node.props?.onPress && node.props.text ? [node.props] : typeof node.type === 'function' ? find(node.type(node.props)) : find(node.props?.children));
+  const buttons = Object.fromEntries(find(element(Focus, {state: 'list', next: [], suggestions, needs: {groups: [], total: 0}, ready: {groups: [], total: 0}, matches: [], does: nothing, done: (...said) => pressed.push(said)})).map(one => [one.text, one.onPress]));
+  buttons['Yes, it happened'](); assert.deepEqual([prompts[0].title, pressed], ['How did it go?', []]);
+  prompts[0].buttons[1].onPress(' Met the team ');
+  buttons.No(); assert.equal(pressed.length, 1, 'No asks first');
+  alerts[0].buttons[1].onPress();
+  buttons.Skip();
+  buttons['Ask for feedback'](); assert.deepEqual(sheets[0].options.options, ['Open email', 'I sent the request', 'Close']);
+  sheets[0].chosen(1);
+  assert.deepEqual(pressed, [['interview_held', 'app-1', 'Met the team'], ['interview_cancelled', 'app-1', undefined], ['details_skipped', 'app-2', undefined], ['feedback_request', 'app-3', undefined]]);
+  delete native.ActionSheetIOS; delete native.Alert;
+});
 test('lists with nothing in them draw on every tab', () => {
   const {default: Home} = screen('Home');
   const none = drawn({version: 1, made: LIVE.made, focus: [], jobs: [], applying: []});
