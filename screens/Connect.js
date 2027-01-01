@@ -26,13 +26,13 @@ function Message({icon, title, text, note, busy, back, foot, children}) {
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: c.bg}}>
       {back ? <Back onPress={back} /> : null}
-      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 24}}>
+      <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 28, paddingVertical: 24}}>
         {icon || busy ? <View style={[styles.tile, {backgroundColor: c.surface, borderColor: c.line, marginBottom: 18}]}>{busy ? <ActivityIndicator color={c.signalSolid} /> : <Icon name={icon} color={c.muted} size={27} />}</View>
           : <Image source={require('../assets/icon.png')} style={{width: 60, height: 60, borderRadius: 14, marginBottom: 18}} accessibilityIgnoresInvertColors />}
-        <T accessibilityRole="header" style={styles.h1}>{title}</T>
-        <Muted style={{fontSize: 17, lineHeight: 25, marginTop: 10, marginBottom: 24}}>{text}</Muted>
-        <View style={{gap: 10}}>{children}</View>
-        {note ? <Muted style={{marginTop: 20}} accessibilityLiveRegion="polite">{note}</Muted> : null}
+        <T accessibilityRole="header" style={[styles.h1, {textAlign: 'center'}]}>{title}</T>
+        <Muted style={{fontSize: 17, lineHeight: 25, marginTop: 10, marginBottom: 24, textAlign: 'center'}}>{text}</Muted>
+        <View style={{gap: 10, alignSelf: 'stretch'}}>{children}</View>
+        {note ? <Muted style={{marginTop: 20, textAlign: 'center'}} accessibilityLiveRegion="polite">{note}</Muted> : null}
       </ScrollView>
       {foot}
     </SafeAreaView>
