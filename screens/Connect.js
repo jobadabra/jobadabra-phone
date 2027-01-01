@@ -45,7 +45,8 @@ function Build() {
 }
 const LATE_MS = 5000;   // after this the opening screen says in words what it is doing
 /**
- * The app's icon in the middle of the screen, its name and a small spinner under it. `still`: Reduce Motion is on, or not yet known (null): no spinner then, the words instead.
+ * The app's icon in the middle of the screen, its name and a small spinner under it. `still` (Reduce Motion is on): the words instead of a spinner.
+ * While that is not known yet (null) neither is drawn, so that one never flickers into the other; after LATE_MS the words are there either way.
  * A screen reader always hears "Opening…".
  */
 function Opening({still}) {
