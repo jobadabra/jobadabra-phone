@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
 import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
-import {countOf, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
+import {countOf, found, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -69,4 +69,15 @@ test('Back from a job returns to the same place in the list: the list stays on t
   const home = read('screens/Home.js');
   assert.match(home, /<View style=\{\[styles\.grow, open && \{display: 'none'\}\]\}>\{screens\[tab\]\(\)\}<\/View>/);
   assert.match(home, /\{open \? <Job [^\n]*\/> : null\}/);
+});
+test('the search ignores capitals and accents, and looks at title, company and place', () => {
+  const jobs = [{id: 'a', title: 'Réceptionniste', company: 'Northwind', place: 'Zürich'}, {id: 'b', title: 'Accounts Clerk', company: 'Café Lumière', place: 'Genève'}, {id: 'c', title: 'Driver', company: 'Quarry', place: ''}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual(ids('zurich'), ['a']);
+  assert.deepEqual(ids('ZÜRICH'), ['a']);
+  assert.deepEqual(ids('receptio'), ['a']);
+  assert.deepEqual(ids('cafe lumiere'), ['b']);
+  assert.deepEqual(ids('clerk geneve'), ['b'], 'every word, wherever it stands');
+  assert.deepEqual(ids('   '), ['a', 'b', 'c']);
+  assert.deepEqual(ids('nurse'), []);
 });
