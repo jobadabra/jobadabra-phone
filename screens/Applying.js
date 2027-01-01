@@ -32,7 +32,7 @@ export function Applying({away, state, fresh, steps, step, setStep, openForm, op
       {state === 'loading' ? <Loading height={112} /> : !countOf(groups) && !off ? <Empty icon={now.icon} title={now.none[0]} text={now.none[1]} /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
-          {countOf(groups) ? <Muted style={{marginHorizontal: 4}}>{now.lead}</Muted> : null}
+          {countOf(groups) ? <Muted style={{marginHorizontal: 4}}>{step === 'filling' && groups.every(group => group.rows.every(row => row.waiting)) ? 'Your computer fills these when Jobadabra is open on it.' : now.lead}</Muted> : null}
           {groups.map((group, g) => (
             <Card key={group.title || g} style={{paddingVertical: 0}}>
               {group.title ? <View style={[styles.row, {gap: 8, paddingTop: 13, paddingBottom: 9}]}><T style={styles.h3} accessibilityRole="header">{group.title}</T>{group.count ? <Count n={group.rows.length} /> : null}</View> : null}

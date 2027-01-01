@@ -1,8 +1,10 @@
-// Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; nothing here applies.
+// Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
+import {useState} from 'react';
 import {Pressable, ScrollView, View} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
+import {WAITING} from '../lib/copy.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
@@ -73,8 +75,8 @@ const List = ({title, icon, tone, lines}) => { const c = useTheme(); return line
   <Card><T style={styles.h3} accessibilityRole="header">{title}</T><View style={{gap: 8, marginTop: 8}}>{lines.map((line, n) => <View key={`${n} ${line}`} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><Icon name={icon} color={c[tone]} size={18} style={{marginTop: 1}} /><T style={styles.grow}>{line}</T></View>)}</View></Card>) : null; };
 
 /** One job. `decide`: false for a job already applied to, whose Save and Dismiss would mean nothing. */
-export function Job({job, from, back, saved, kept, save, dismiss, openPosting, decide}) {
-  const c = useTheme();
+export function Job({job, from, back, saved, kept, save, dismiss, apply, openPosting, decide}) {
+  const c = useTheme(), [asking, setAsking] = useState(false);
   return (
     <View style={styles.grow}>
       <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={[styles.row, {gap: 2, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14}]}><Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={{fontSize: 16, fontWeight: '600', color: c.signal}}>{from}</T></Pressable>
@@ -86,7 +88,13 @@ export function Job({job, from, back, saved, kept, save, dismiss, openPosting, d
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
         {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{lineHeight: 22, color: c.ink2, marginTop: 6}}>{job.about}</T></Card> : null}
       </ScrollView>
-      <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
+      {job.waiting || job.refused || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
+        {job.refused ? <Muted style={{textAlign: 'center'}}>{job.refused}</Muted> : null}
+        {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted>{WAITING}</Muted></View>
+          : !(decide && apply && job.canApply) ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="key" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
+            : <Button text="Apply" kind="key" onPress={() => setAsking(true)} />}
+      </View> : null}
+      <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: job.waiting || job.refused || (decide && apply && job.canApply) ? 0 : 1, borderTopColor: c.line}}>
         {decide ? <><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'solid'} style={styles.grow} onPress={() => save(job.id)} />{openPosting ? <IconButton icon="external" label="Open posting" size={48} onPress={openPosting} /> : null}</>
           : openPosting ? <Button text="Open posting" style={styles.grow} onPress={openPosting} /> : null}
       </View>
