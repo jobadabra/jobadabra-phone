@@ -105,7 +105,7 @@ export default function Connect({openForm, onLink, start}) {
     };
     wake.current = look;
     at.load().then(() => Linking.getInitialURL()).then(take).catch(() => {}).then(look);
-    const urls = Linking.addEventListener('url', ({url}) => { take(url); look(); }), app = AppState.addEventListener('change', state => { if (state === 'active') at.returned(); look(); });
+    const urls = Linking.addEventListener('url', ({url}) => { take(url); look(); }), app = AppState.addEventListener('change', state => { if (state === 'active') at.returned(); else if (state === 'background') at.left(); look(); });
     return () => { stopped = true; clearTimeout(timer); urls.remove(); app.remove(); };
   }, [at]);
   useEffect(() => { wake.current?.(); }, [view.screen]);   // a new state is looked at now, not when the slow clock comes round
@@ -145,7 +145,9 @@ export default function Connect({openForm, onLink, start}) {
     connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={view.stored ? agoLine(view.got) : freshLine(view.made)} focusFresh={view.stored ? agoLine(view.made) || agoLine(view.got) : undefined} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
       : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
-  return SCREENS[view.screen]();
+  // A moment's cover over the kept lists (lib/connection.mjs `checking`): the screens stay mounted, so the tab and the open job are not lost.
+  if (view.screen === 'connected' && view.checking) return <View style={{flex: 1}}>{SCREENS.connected()}<View style={StyleSheet.absoluteFill}>{SCREENS.loading()}</View></View>;
+  return <View style={{flex: 1}}>{SCREENS[view.screen]()}</View>;
 }
 function Number({text}) {
   const c = useTheme();

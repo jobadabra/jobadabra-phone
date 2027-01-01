@@ -40,7 +40,7 @@ function world() {
     const one = w.phones.get(token);
     if (!one) return {status: 410, error: 'disconnected'};
     if (method === 'DELETE') { w.phones.delete(token); return {status: 200}; }
-    if (path.startsWith('lists')) return one.copy ? Number(path.split('=')[1]) === one.copy.n ? {status: 200, n: one.copy.n, same: true} : {status: 200, ...one.copy} : {status: 200, n: 0};
+    if (path.startsWith('lists')) return one.copy ? Number(path.split('=')[1]) === one.copy.n ? {status: 200, n: one.copy.n, same: true} : {status: 200, ...one.copy} : {status: 200, ok: true, n: 0};
     if (path === 'live') return w.live ? {status: 200, ...w.live} : {status: 404};
     if (path === 'press') { (one.presses ||= new Map()).set(body.id, body.body); return {status: 200}; }
     if (path === 'keys') { one.keys = body.keys; one.state = 'shown'; return w.lost ? {status: 0} : {status: 200}; }
@@ -312,4 +312,72 @@ test('a slow answer holds up no press, and "disconnected" from this call ends th
   w.phones.clear(); release(); await settle();
   assert.equal(p.view().screen, 'stopped');
   assert.deepEqual([...p.keys.held.keys()], ['known']);
+});
+
+const LISTS = {version: 1, made: '2026-12-31T08:00:00.000Z', focus: [], jobs: [], applying: []};
+test('at the start and after a while away, the kept lists wait for our site\'s answer, so a disconnected phone does not flash them', async () => {
+  const w = world(), first = await phone(w);
+  await connected(w, first); w.copy(LISTS, 1); await first.tick();
+  let now = 0;
+  const again = createConnection({keys: first.keys, call: w.call, now: () => now, holdMs: 10_000});
+  await again.load();
+  assert.deepEqual([again.view().screen, again.view().checking], ['connected', true]);
+  await again.tick();
+  assert.equal(again.view().checking, false);
+  again.left(); now += 30_000; again.returned();
+  assert.equal(again.view().checking, false, 'a short look away covers nothing');
+  again.left(); now += 60_000; again.returned();
+  assert.equal(again.view().checking, true);
+  w.phones.clear(); await again.tick();
+  assert.deepEqual([again.view().screen, again.view().checking, again.view().lists], ['stopped', false, null]);
+});
+test('no answer does not keep the lists covered', async () => {
+  const w = world(), first = await phone(w);
+  await connected(w, first); w.copy(LISTS, 1); await first.tick();
+  w.down = true;
+  const offline = createConnection({keys: first.keys, call: w.call, holdMs: 10_000});
+  await offline.load(); await offline.tick();
+  assert.deepEqual([offline.view().checking, !!offline.view().lists], [false, true]);
+  const slow = createConnection({keys: first.keys, call: () => new Promise(() => {}), holdMs: 1});
+  await slow.load(); slow.tick(); await settle();
+  assert.deepEqual([slow.view().checking, !!slow.view().lists], [false, true]);
+});
+test('our site says it holds no copy: the locked copy leaves the phone, the connection stays; no network and odd answers remove nothing', async () => {
+  const w = world(), p = await phone(w);
+  await connected(w, p); w.copy(LISTS, 5); await p.tick();
+  const file = () => [...p.keys.held].find(([name]) => name.startsWith('file.'))?.[1];
+  assert.ok(file());
+  const real = w.call;
+  for (const reply of [{status: 0}, {status: 503}, {status: 404, ok: false}, {status: 200}, {status: 200, n: 0}]) {
+    w.call = async () => reply;
+    const other = createConnection({keys: p.keys, call: w.call});
+    await other.load(); await other.tick();
+    assert.ok(file() && other.view().lists, JSON.stringify(reply));
+  }
+  w.call = real; w.last.copy = undefined;
+  await p.tick();
+  assert.deepEqual([file(), p.view().lists, p.view().screen], ['', null, 'connected']);
+  w.copy(LISTS, 6); await p.tick();
+  assert.ok(file() && p.view().lists, 'a new copy is taken as usual');
+});
+// The two fixes of one day together: a server error hides no list, and a disconnected phone shows none.
+test('back in front while the store has a server error: it is asked again and the lists stay; after a disconnect nothing comes back', async () => {
+  const w = world(), first = await phone(w);
+  await connected(w, first); w.copy(LISTS, 1); await first.tick();
+  let now = 0, store = {status: 200, ok: true, rev: 'r1', full: true, made: '2026-12-31T08:00:00.000Z', language: 'en', items: [{list: 'jobs', id: 's', order: 0, role: 'Role s'}]};
+  const asked = [], call = (method, path, more) => (path.startsWith('store') ? (asked.push(path), Promise.resolve(store)) : w.call(method, path, more));
+  const p = createConnection({keys: first.keys, call, now: () => now, holdMs: 10_000});
+  const shown = () => p.view().lists?.jobs.map(job => job.id);
+  await p.load(); await p.tick(); await settle();
+  assert.deepEqual(shown(), ['s']);
+  store = {status: 500};
+  p.left(); now += 60_000; p.returned(); await p.tick(); await settle();
+  assert.deepEqual([p.view().checking, shown()], [false, ['s']]);
+  p.left(); now += 1000; p.returned(); await p.tick(); await settle();
+  assert.equal(asked.length, 3, 'back in front: asked at once, not after the minute');
+  w.phones.clear();
+  p.left(); now += 60_000; p.returned();
+  assert.equal(p.view().checking, true);
+  await p.tick(); await settle();
+  assert.deepEqual([p.view().screen, p.view().lists], ['stopped', null]);
 });
