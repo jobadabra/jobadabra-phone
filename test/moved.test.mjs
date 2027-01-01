@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createConnection} from '../lib/connection.mjs';
-import {answered, drawn} from '../lib/copy.mjs';
+import {answered, atMove, drawn} from '../lib/copy.mjs';
 
 const NOW = Date.parse('2027-01-05T12:00:00Z'), settle = () => new Promise(resolve => setTimeout(resolve, 5));
 const job = (id, role) => ({list: 'jobs', id, order: 0, role, company: 'Quarry', place: 'Bern', mode: '', fit: 80, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false});
@@ -24,6 +24,7 @@ function phone(answers, disk = {known: JSON.stringify({now: {id: 'p', name: 'n',
     const key = Object.keys(s.answers).find(each => path.startsWith(each));
     return s.answers[key] || {status: 0};
   };
+  s.keys = keys;
   s.phone = createConnection({keys, call: s.call, now: () => s.now});
   s.look = async (later = 61_000) => { s.now += later; await s.phone.tick(); await settle(); };
   s.start = async () => { await s.phone.load(); await s.look(0); };
@@ -128,8 +129,21 @@ for (const [name, press] of [['not sent yet', {}], ['taken by our server', {sent
     s.answers = {...ONLINE, lists: NONE, press: {status: 200}, store: store([job('a', 'From the database')], {moved: false, rev: 'r9'})};
     s.phone.left(); await s.look(); await s.look(); await s.look();
     assert.deepEqual(s.sent, []);
+    const back = drawn({jobs: [job('a', 'From the database')], applying: [], focus: [], apply: 1}, atMove([{id: 'press-apply-1', what: 'apply', job: 'a', at: NOW, ...press}]), NOW).jobs[0];
+    assert.equal(back.canApply, !press.sent, 'offered again only if it never left this phone');
   });
 }
+
+test('the screen is told when a list turns old and when it is current again', async () => {
+  const s = phone(ONLINE), told = [];
+  s.phone = createConnection({keys: s.keys, call: s.call, now: () => s.now, onChange: view => told.push(view.asOf)});
+  await s.start(); await s.look();
+  for (const [answers, old] of [[{...ONLINE, store: {status: 500}}, true], [ONLINE, false], [{...ONLINE, '/api/store/focus': {status: 500}}, true], [ONLINE, false]]) {
+    s.answers = answers; told.length = 0;
+    await s.look(11 * 60_000);
+    assert.equal(/^As of /.test(told.at(-1)), old);
+  }
+});
 
 test('a press our server took before the move stays on screen until the account\'s record has it', async () => {
   const s = phone(ONLINE, onDisk([{id: 'press-save-1', what: 'save', job: 'a', at: NOW, sent: true}, {id: 'press-done-1', what: 'replied', job: 'app-1', at: NOW, sent: true}]));
