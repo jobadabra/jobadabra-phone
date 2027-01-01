@@ -42,6 +42,7 @@ if (command === 'mac') {   // <changed files, one per line> <base fingerprint> <
   const [changed, base, head, sealedBase, sealedHead] = args.map(file => { try { return readFileSync(file, 'utf8').trim(); } catch { return ''; } });
   const said = macNeeded({changed: changed.split('\n').filter(Boolean), base: {fingerprint: base, sealing: sealedBase}, head: {fingerprint: head, sealing: sealedHead}});
   console.log(`mac=${said.mac}`);
+  console.error(`Fingerprint on main: ${base || 'not read'}. Here: ${head || 'not read'}.`);
   console.error(said.mac ? `The Mac jobs run: ${said.why}.` : `The Mac jobs are skipped: ${said.why}.`);
 }
 if (command === 'app') console.log(appPassed(JSON.parse(readFileSync(0, 'utf8'))));
