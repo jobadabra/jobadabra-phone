@@ -4,7 +4,7 @@ import {PanResponder, Pressable, ScrollView, View} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
-import {WAITING} from '../lib/copy.mjs';
+import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {fromEdge, goesBack} from '../lib/swipe.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
@@ -57,7 +57,7 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
                 <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>
                   <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
                   {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
-                  {job.waiting ? <Muted style={{marginTop: 8}}>{WAITING}</Muted> : null}
+                  {job.waiting ? <Muted style={{marginTop: 8}}>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}
                   {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
                 </View>
                 <View style={[styles.row, {gap: 8, marginTop: 8}]}>
@@ -96,7 +96,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
       </ScrollView>
       {job.waiting || job.refused || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
         {job.refused ? <Muted style={{textAlign: 'center'}}>{job.refused}</Muted> : null}
-        {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted>{WAITING}</Muted></View>
+        {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted style={{flexShrink: 1}}>{job.unsent ? NOT_SENT : WAITING}</Muted></View>
           : !(decide && apply && job.canApply) ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="key" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
             : <Button text="Apply" kind="key" onPress={() => setAsking(true)} />}
       </View> : null}

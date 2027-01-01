@@ -96,7 +96,7 @@ test('Apply is offered only by a computer that takes the press, and only for a j
   assert.deepEqual(drawn(lists({jobs, apply: 1, applying: [app('1')]}), [], NOW).jobs.map(job => job.canApply), [true, false]);
 });
 test('an asked job waits for the computer, in Filling and on its page', () => {
-  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW, sent: true};
   const shown = drawn(lists({jobs, apply: 1}), [press], NOW);
   assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling[0].rows.map(row => [row.job, row.mark[1], row.waiting]), shown.saved, shown.dismissed], [true, false, [['a', 'Waiting for your computer', true]], [], []]);
 });
@@ -108,7 +108,7 @@ test('a taken asking keeps the button away until Applying has the job', () => {
   assert.equal(answered(taken, lists({jobs, applying: [app('1')]}), NOW).presses.length, 0);
 });
 test('a refusal is said, and Apply comes back only where the person can put it right', () => {
-  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW, sent: true};
   const after = no => { const left = answered([press], lists({jobs, took: ['p1'], refused: {p1: no}}), NOW).presses; return drawn(lists({jobs, apply: 1}), left, NOW).jobs[0]; };
   assert.deepEqual([after('sent').refused, after('sent').canApply, after('sent').waiting], ['You already applied to this job.', false, false]);
   assert.deepEqual([after('setup').canApply, after('unheard of').refused], [true, REFUSED.other]);
@@ -148,4 +148,26 @@ test('an Apply your computer never took is old after 3 days, whatever stands und
   const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], untaken = [{id: '1', what: 'apply', job: 'a', at: NOW, sent: true}];
   const [shown] = drawn(lists({jobs, apply: 1, applying: [{role: 'Clerk', company: 'Practice Co'}]}), untaken, NOW + 3 * 86400_000 + 1).jobs;
   assert.deepEqual([shown.refused, shown.waiting], [REFUSED.old, false]);
+});
+test('until our site has an Apply it says so, on the job and under Filling', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const shown = drawn(lists({jobs, apply: 1}), [press], NOW), [job] = shown.jobs;
+  assert.deepEqual([job.waiting, job.unsent, job.canApply, shown.steps.filling[0].rows[0].mark[1]], [true, true, false, 'Not sent yet. Keep Jobadabra open.']);
+  assert.equal(drawn(lists({jobs, apply: 1}), [{...press, sent: true}], NOW).jobs[0].unsent, false);
+});
+test('the computer is not blamed for an Apply our site never had: after 3 days Apply is just offered again', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}];
+  const [job] = drawn(lists({jobs, apply: 1}), [{id: 'p1', what: 'apply', job: 'a', at: NOW}], NOW + 3 * 86400_000 + 1).jobs;
+  assert.deepEqual([job.refused, job.canApply, job.waiting], ['', true, false]);
+});
+test('a press the computer has taken counts as received, also where the phone never heard our site say so', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}];
+  const [left] = answered([{id: 'p1', what: 'apply', job: 'a', at: NOW}], lists({jobs, took: ['p1']}), NOW).presses;
+  assert.equal(left.sent, true);
+});
+test('an Apply whose job is gone from the copy stays until the computer has answered it', () => {
+  const press = {id: 'p1', what: 'apply', job: 'a', at: NOW}, gone = lists({jobs: []});
+  assert.equal(answered([press], gone, NOW).presses.length, 1, 'our site never had it');
+  assert.equal(answered([{...press, sent: true}], gone, NOW).presses.length, 1, 'our site has it, the computer has not said');
+  assert.equal(answered([press], lists({jobs: [], took: ['p1']}), NOW).presses.length, 0, 'the computer took it');
 });
