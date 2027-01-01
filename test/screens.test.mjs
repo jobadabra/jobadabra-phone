@@ -81,3 +81,11 @@ test('the search ignores capitals and accents, and looks at title, company and p
   assert.deepEqual(ids('   '), ['a', 'b', 'c']);
   assert.deepEqual(ids('nurse'), []);
 });
+test('the search also reads the letters that are not a letter with an accent', () => {
+  const jobs = [{id: 'a', title: 'Straßenwärter', company: 'Ørsted', place: 'Łódź'}, {id: 'b', title: 'Lærer', company: 'Sœur', place: 'ÆRØ'}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual(ids('strassenwarter orsted lodz'), ['a']);
+  assert.deepEqual(ids('STRAẞE'), ['a']);
+  assert.deepEqual(ids('laerer soeur aero'), ['b']);
+  assert.deepEqual(ids('ørsted'), ['a']);
+});
