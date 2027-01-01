@@ -14,7 +14,18 @@ const configure = createRequire(import.meta.url)('../app.config.js'), config = {
 test('the key for updates is used on main only, in one workflow, inside its environment', () => {
   const flow = read('.github/workflows/phone-updates.yml');
   assert.match(flow, /^on:\n  push: \{branches: \[main\]\}\npermissions: \{contents: read\}\n/m); assert.match(flow, /environment: phone-updates\n/); assert.ok(!/pull_request|workflow_dispatch|workflow_call/.test(flow));
-  assert.match(flow, /uses: \.\/\.github\/workflows\/ci\.yml/); assert.match(flow, /publish:\n    needs: checks\n/); assert.match(read('.github/workflows/ci.yml'), /The app starts and is still running/);
+  assert.match(flow, /uses: \.\/\.github\/workflows\/ci\.yml/);
+  // Before the Mac checks only when the Linux job says the built-in parts are the last published ones; otherwise only after they passed.
+  const [, quick, now, after] = flow.split(/\n  (?:quick|publish-now|publish):\n/);
+  assert.ok(!/environment:|secrets\./.test(quick), 'what decides holds no key');
+  assert.match(now, /needs: quick\n    if: needs\.quick\.outputs\.now == 'true' && /); assert.match(now, /expect: \$\{\{ needs\.quick\.outputs\.fingerprint \}\}/);
+  assert.match(after, /needs: \[checks, publish-now\]\n/); assert.match(after, /needs\.checks\.result == 'success' && needs\.publish-now\.outputs\.published != 'true'/);
+  for (const job of [now, after]) { assert.match(job, /environment: phone-updates\n/); assert.match(job, /concurrency: \{group: phone-publish, cancel-in-progress: false\}/); }
+  const steps = read('.github/actions/publish/action.yml');
+  assert.ok(!/secrets\./.test(steps)); assert.equal(steps.match(/EXPO_TOKEN: \$\{\{ inputs\.token \}\}/g).length, 2, 'the key reaches only the two steps that ask Expo');
+  assert.ok(steps.indexOf('--ignore-scripts') < steps.indexOf('inputs.token }}'));
+  assert.ok(steps.indexOf('git ls-remote origin refs/heads/main') < steps.indexOf('"$eas" update --channel'), 'an older merge never lands on a newer one');
+  assert.ok(steps.indexOf('"$before" != "$EXPECT"') < steps.indexOf('"$eas" update --channel'), 'other built-in parts than the last published are not sent from here'); assert.match(read('.github/workflows/ci.yml'), /The app starts and is still running/);
   assert.deepEqual(readdirSync(new URL('../.github/workflows', import.meta.url)).filter(name => read(`.github/workflows/${name}`).includes('secrets.EXPO_TOKEN')), ['phone-updates.yml']);
 });
 test('a normal build takes updates for its own native parts; a test build, or one with no project, takes none', () => {
@@ -63,5 +74,5 @@ test('the store build takes no unsigned update and holds nothing that lends mobi
   assert.ok(!/requireNativeModule/.test(readFileSync(join(copy, 'modules/mobile-socket/index.js'), 'utf8')));
   assert.ok(existsSync(new URL('../modules/mobile-socket/ios', import.meta.url)), 'the cable build still has it');
   for (const flow of ['testflight.yml', 'ci.yml']) assert.match(read(`.github/workflows/${flow}`), /sh tools\/store-strip\.sh/);
-  assert.ok(!/EXPO_PUBLIC_STORE|store-strip/.test(read('tools/phone.sh') + read('.github/workflows/phone-updates.yml')));
+  assert.ok(!/EXPO_PUBLIC_STORE|store-strip/.test(read('tools/phone.sh') + read('.github/workflows/phone-updates.yml') + read('.github/actions/publish/action.yml')));
 });

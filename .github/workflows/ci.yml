@@ -1,6 +1,6 @@
 # The app's own checks: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
-# On a pull request the Mac jobs run only when the built-in iPhone parts may differ from main's (tools/pr-checks.mjs); the JavaScript is bundled for iPhone on Linux either way. A crash at start then shows after the merge, on main, still before anything is published.
-# On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main through phone-updates.yml, which publishes only after it.
+# On a pull request the Mac jobs run only when the built-in iPhone parts may differ from main's (tools/pr-checks.mjs); the JavaScript is bundled for iPhone on Linux either way. A crash at start then shows after the merge, on main.
+# On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main through phone-updates.yml (which says when it publishes before these are done).
 # No secret is used here. Delivery through TestFlight (testflight.yml) is off: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
 name: CI
 on:
