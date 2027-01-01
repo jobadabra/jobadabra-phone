@@ -45,7 +45,7 @@ export function Group({group, openJob, off, openForm}) {
   const c = useTheme();
   return (
     <Card style={{paddingVertical: 0}}>
-      {group.title ? <View style={[styles.row, {gap: 8, paddingTop: 13, paddingBottom: 9}]}><T style={styles.h3} accessibilityRole="header">{group.title}</T>{group.count ? <Count n={group.total ?? group.rows.length} /> : null}</View> : null}
+      {group.title ? <View style={[styles.row, {gap: 8, paddingTop: 13, paddingBottom: 9}]}><T style={[styles.h3, styles.shrink]} accessibilityRole="header">{group.title}</T>{group.count ? <Count n={group.total ?? group.rows.length} /> : null}</View> : null}
       {group.rows.map((row, n) => {
         const inside = <><Logo company={row.company} /><View style={styles.grow}><Name>{row.title}</Name>{row.lines.map(line => <Muted key={line}>{line}</Muted>)}
           {row.mark || row.held ? <View style={styles.does}>{row.mark ? <View style={[styles.row, {gap: 5}]}><Icon name={row.mark[0]} color={c[row.mark[2]]} size={15} /><T style={[styles.pillText, {color: c[row.mark[2]]}]}>{row.mark[1]}</T></View> : null}{row.held ? <Button text="Open filled form" style={styles.right} off={off} onPress={openForm} /> : null}</View> : null}</View>

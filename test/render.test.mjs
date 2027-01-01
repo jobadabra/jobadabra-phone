@@ -41,6 +41,9 @@ function load(path) {
 }
 const screen = name => load(join(root, 'screens', `${name}.js`));
 
+const flat = style => Object.assign({}, ...[style].flat(9).filter(Boolean));
+const tight = new Set();   // headings beside something in a row that may not shrink: at a large text size they run off a small iPhone
+const words_of = node => (Array.isArray(node) ? node.map(words_of).join('') : typeof node === 'object' ? '' : String(node ?? ''));
 /** Draws `node` down to native parts, presses everything that can be pressed, and returns the words on it. */
 function draw(node, words = []) {
   if (node == null || typeof node === 'boolean') return words;
@@ -48,7 +51,11 @@ function draw(node, words = []) {
   if (typeof node !== 'object') { words.push(String(node)); return words; }
   const {type, props} = node;
   if (typeof type === 'function') return draw(type(props), words);
-  if (typeof props.style === 'function') props.style({pressed: false});
+  const style = flat(typeof props.style === 'function' ? props.style({pressed: false}) : props.style);
+  if (style.flexDirection === 'row' && style.flexWrap !== 'wrap') for (const child of [props.children].flat(9)) {
+    const own = child?.props && flat(child.props.style);
+    if (child?.props?.accessibilityRole === 'header' && !own.flexShrink && !own.flex) tight.add(words_of(child.props.children));
+  }
   for (const press of ['onPress', 'onRefresh', 'onCode']) props[press]?.({nativeEvent: {text: ''}});
   return draw(props.children, words);
 }
@@ -88,4 +95,11 @@ test('every screen of connecting draws', () => {
   for (const name of names) for (const offline of [false, true]) draw(element(Connect, {openForm: nothing, start: {view: view(name, {offline, telling: offline})}}));
   for (const extra of [connected, {...connected, checking: true, offline: true}]) draw(element(Connect, {openForm: nothing, start: {view: view('connected', extra)}}));
   for (const page of ['example', 'scan', 'no-camera', 'steps', 'leave', 'phone']) draw(element(Connect, {openForm: nothing, start: {page, view: view('connected', connected)}}));
+});
+test('a heading that shares its row may shrink, so it wraps instead of running off a small iPhone', () => {
+  const long = {...full, state: 'list'};
+  const {default: Home} = screen('Home');
+  for (const tab of ['Focus', 'Jobs', 'Applying']) draw(element(Home, {...long, start: {tab}}));
+  for (const job of jobs) draw(element(Home, {...long, start: {tab: 'Jobs', job}}));
+  assert.deepEqual([...tight], []);
 });
