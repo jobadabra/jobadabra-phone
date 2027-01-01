@@ -6,6 +6,7 @@ import {Away, Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, P
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
+import {placeLine} from '../lib/lists.mjs';
 
 export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, done, openJob, openRow, openStep, openForm, onSub, onPhone}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [];
@@ -45,7 +46,7 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
           {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={[styles.h2, styles.shrink]} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
           {matches.length ? <Card style={{paddingVertical: 0}}>{matches.map((job, n) => (
             <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => [styles.row, {paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>
-              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />
+              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : placeLine(job.place)].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />
             </Pressable>))}</Card> : null}
         </ScrollView>
       )}

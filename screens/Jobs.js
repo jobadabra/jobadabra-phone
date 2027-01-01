@@ -1,17 +1,21 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
 import {useEffect, useRef, useState} from 'react';
-import {PanResponder, Pressable, ScrollView, TextInput, View} from 'react-native';
+import {PanResponder, Pressable, ScrollView, TextInput, View, useWindowDimensions} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {fromEdge, goesBack} from '../lib/swipe.mjs';
-import {found} from '../lib/lists.mjs';
+import {found, placeLine} from '../lib/lists.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
 const MODE = {Remote: 'good', Hybrid: 'info'};
-const Fact = ({icon, text}) => { const c = useTheme(); return <View style={[styles.row, {gap: 5, flexShrink: 1, maxWidth: '100%'}]}><Icon name={icon} color={c.muted} size={16} /><T style={{fontSize: 14, color: c.ink2, flexShrink: 1}}>{text}</T></View>; };
+// `label`: what VoiceOver reads where the text is the short form. `lines`: 1 on a card; on the opened job it wraps, its icon beside the first line.
+const Fact = ({icon, text, label, lines}) => { const c = useTheme(); return <View style={[styles.row, {alignItems: 'flex-start', gap: 5, flexShrink: 1, maxWidth: '100%'}]}><Icon name={icon} color={c.muted} size={16} style={{marginTop: 2}} /><T numberOfLines={lines} accessibilityLabel={label} style={{fontSize: 14, lineHeight: 20, color: c.ink2, flexShrink: 1}}>{text}</T></View>; };
+/** A card's place and work mode, on one line. The mode is not said twice where the place already starts with it. `large`: at large text the buttons go under it, as beside them it would be cut inside a word. */
+const Where = ({job, large}) => { const short = placeLine(job.place); return <View style={[styles.row, !large && styles.grow, {gap: 8}, large && {flexWrap: 'wrap'}]}>
+  {job.place ? <Fact icon="pin" text={short} label={job.place} lines={large ? undefined : 1} /> : null}{job.mode && !short.startsWith(job.mode) ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>; };
 
 function Tabs({only, setOnly}) {
   const c = useTheme();
@@ -34,11 +38,12 @@ function Search({query, setQuery}) {
 
 /** A job Always on found while the computer has not seen it: to read, not yet to save or dismiss. */
 function LiveCard({job, open, fresh}) {
+  const large = useWindowDimensions().fontScale > 1.3;
   return (
     <Card style={{paddingBottom: 10}}>
       <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View>{fresh ? <Pill text="New" tone="info" /> : null}</View>
-      <View style={[styles.row, {gap: 8, marginTop: 8}]}>
-        <View style={[styles.row, styles.grow, {gap: 8, flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>
+      <View style={[{gap: 8, marginTop: 8}, !large && styles.row]}>
+        <Where job={job} large={large} />
         {job.link ? <Button text="Open posting" onPress={() => open(job.link)} /> : null}
       </View>
     </Card>
@@ -46,6 +51,7 @@ function LiveCard({job, open, fresh}) {
 }
 
 export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, query, setQuery, save, dismiss, openJob, onSub, onPhone, unseen = [], looked}) {
+  const large = useWindowDimensions().fontScale > 1.3;
   const c = useTheme(), tabs = <Tabs only={only} setOnly={setOnly} />;
   const above = <View style={{paddingHorizontal: 16, paddingBottom: 12}}>{tabs}</View>;
   const beside = only ? [] : live?.jobs || [];
@@ -75,9 +81,13 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
                   {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
                 </View>
                 <View style={[styles.row, {gap: 8, marginTop: 8}]}>
-                  <View style={[styles.row, styles.grow, {gap: 8, flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>
-                  <IconButton icon="close" label="Dismiss" onPress={() => dismiss(job.id)} />
-                  <IconButton icon={saved.includes(job.id) ? 'bookmark-on' : 'bookmark'} label={saved.includes(job.id) ? 'Saved' : 'Save'} on={saved.includes(job.id)} onPress={() => save(job.id)} />
+                  <View style={[styles.grow, {gap: 8}, !large && styles.row]}>
+                    <Where job={job} large={large} />
+                    <View style={[styles.row, {gap: 8, justifyContent: 'flex-end'}]}>
+                      <IconButton icon="close" label="Dismiss" onPress={() => dismiss(job.id)} />
+                      <IconButton icon={saved.includes(job.id) ? 'bookmark-on' : 'bookmark'} label={saved.includes(job.id) ? 'Saved' : 'Save'} on={saved.includes(job.id)} onPress={() => save(job.id)} />
+                    </View>
+                  </View>
                 </View>
               </Card>
             </Pressable>))}
