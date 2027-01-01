@@ -1,4 +1,5 @@
 # The app's own checks: the logic tests (seconds, Linux), then the whole iPhone app compiled without signing (macOS), so a change that does not build never lands.
+# On a pull request the Mac jobs run only when the built-in iPhone parts may differ from main's (tools/pr-checks.mjs); the JavaScript is bundled for iPhone on Linux either way. A crash at start then shows after the merge, on main, still before anything is published.
 # On every pull request through pr-checks.yml, whose "All checks passed" is the one required check, and on every push to main through phone-updates.yml, which publishes only after it.
 # No secret is used here. Delivery through TestFlight (testflight.yml) is off: it needs the paid Apple Developer account. Until then `npm run phone` signs and puts a build on an iPhone on a cable.
 name: CI
@@ -14,8 +15,49 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm test
+  # Does this change need the Mac? Never skipped itself, so nothing after it on main is skipped because of it.
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mac: ${{ steps.main.outputs.mac || steps.compare.outputs.mac }}
+    steps:
+      - id: main
+        if: github.event_name != 'pull_request'
+        run: echo "mac=true" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with: {fetch-depth: 2}   # the merge commit and main, its first parent
+      - if: github.event_name == 'pull_request'
+        uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - name: The JavaScript bundles for iPhone, and what is built in compared with main's
+        id: compare
+        if: github.event_name == 'pull_request'
+        run: |
+          out="$RUNNER_TEMP/cmp"; mkdir -p "$out"; main="$RUNNER_TEMP/main"
+          print() { npx expo-updates fingerprint:generate --platform ios | jq -r .hash; }
+          git diff --name-only HEAD^1 HEAD > "$out/changed"
+          npm ci --no-audit --no-fund
+          print > "$out/head" || true
+          node tools/pr-checks.mjs sealing . > "$out/sealed-head" || true
+          npx expo export --platform ios --output-dir "$out/bundle"
+          grep -rq MobileSocket "$out/bundle"   # the store check below is only worth something if the name is there in a bundle that lends
+          git worktree add -q "$main" HEAD^1
+          (cd "$main" && npm ci --no-audit --no-fund && print > "$out/base") || true
+          node tools/pr-checks.mjs sealing "$main" > "$out/sealed-base" || true
+          node tools/pr-checks.mjs mac "$out/changed" "$out/base" "$out/head" "$out/sealed-base" "$out/sealed-head" 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2) >> "$GITHUB_OUTPUT"
+      - name: The store version bundles too, and holds no lending
+        if: github.event_name == 'pull_request'
+        env:
+          EXPO_PUBLIC_STORE: '1'
+        run: |
+          sh tools/store-strip.sh
+          npx expo export --platform ios --output-dir "$RUNNER_TEMP/store"
+          if grep -rq MobileSocket "$RUNNER_TEMP/store"; then echo "lending is still in the store bundle"; exit 1; fi
   build:
-    needs: test
+    needs: [test, bundle]
+    if: needs.bundle.outputs.mac != 'false'
     runs-on: macos-latest
     timeout-minutes: 45
     strategy:
@@ -67,7 +109,8 @@ jobs:
         with: {name: "build-log${{ matrix.store }}", path: "${{ runner.temp }}/build.log", retention-days: 7}
   # An update that crashes after its first screen cannot be taken back on a phone, only repaired by a newer one: so the app must start here first, on GitHub's own Mac.
   start:
-    needs: test
+    needs: [test, bundle]
+    if: needs.bundle.outputs.mac != 'false'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
