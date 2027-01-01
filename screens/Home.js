@@ -3,7 +3,7 @@ import {useEffect, useState} from 'react';
 import {AccessibilityInfo, Keyboard, Linking, Pressable, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {JOBS, LIVE, NEXT, SAVED, STEPS} from '../lib/example.mjs';
-import {countOf, shown, strong, toggled} from '../lib/lists.mjs';
+import {countOf, shown, strong, toggled, focusOf} from '../lib/lists.mjs';
 import {Applying, Badge} from './Applying';
 import {Focus} from './Focus';
 import {Icon} from './icons';
@@ -38,12 +38,14 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   const web = link => Linking.openURL(link).catch(() => {});
   // The list with the search field stays mounted under the job, so its keyboard would stay over the job too.
   const openJob = job => { Keyboard.dismiss(); setOpen(job); };
+  const mine = focusOf(steps, next), openStep = name => { setStep(name); setTab('Applying'); };
+  const openRow = row => openJob(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []});
   const common = {state, fresh, onSub, onPhone, openForm, openJob};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? openJob(item.job) : web(item.does));
   const screens = {
-    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} away={away} />,
+    Focus: () => <Focus {...common} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, query, setQuery, save}} unseen={unseen} looked={looked} dismiss={left} live={live} made={made} openLink={web} />,
-    Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={row => openJob(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []})} />,
+    Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={openRow} />,
   };
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
