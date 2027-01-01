@@ -6,7 +6,9 @@ import {useTheme} from './theme';
 
 /** Text grows with the iPhone's setting up to the top of its normal slider, not to the accessibility sizes (owner, 1 January 2027: "we should not allow for such big fontsize"). */
 export const GROWS = 1.35;
-export const T = ({style, children, ...more}) => { const c = useTheme(); return <Text maxFontSizeMultiplier={GROWS} style={[{color: c.ink, fontSize: 15, lineHeight: 21}, style]} {...more}>{children}</Text>; };
+/** A caller's limit may only lower the shared one. Anything else, 0 included (React Native reads it as no limit), is the shared one. */
+export const limitOf = asked => (asked > 0 ? Math.min(asked, GROWS) : GROWS);
+export const T = ({style, children, ...more}) => { const c = useTheme(); return <Text {...more} maxFontSizeMultiplier={limitOf(more.maxFontSizeMultiplier)} style={[{color: c.ink, fontSize: 15, lineHeight: 21}, style]}>{children}</Text>; };
 export const Muted = ({style, children, ...more}) => { const c = useTheme(); return <T style={[{color: c.muted, fontSize: 14, lineHeight: 20}, style]} {...more}>{children}</T>; };
 export const Name = ({children}) => <T style={styles.name}>{children}</T>;
 

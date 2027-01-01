@@ -178,11 +178,15 @@ test('only a job that is remote everywhere is said as remote, and the mode is le
   assert.deepEqual([modeSaid('Remote · Austria +1', 'Remote'), modeSaid('Remote', 'Remote'), modeSaid('remote · Europe', 'Remote'), modeSaid('Remote Valley, CA', 'Remote'), modeSaid('Austria +1', 'Remote')], [true, true, true, false, false]);
 });
 test('text grows only to the top of the iPhone\'s normal slider, and only the shared text and the search box draw it', () => {
-  assert.match(read('screens/parts.js'), /export const GROWS = 1\.35;[\s\S]*<Text maxFontSizeMultiplier=\{GROWS\}/);
+  assert.match(read('screens/parts.js'), /export const GROWS = 1\.35;[\s\S]*<Text \{\.\.\.more\} maxFontSizeMultiplier=\{limitOf\(more\.maxFontSizeMultiplier\)\}/);
   assert.match(read('screens/Jobs.js'), /<TextInput maxFontSizeMultiplier=\{GROWS\}/);
   for (const file of readdirSync(new URL('../screens', import.meta.url))) {
     const code = read(`screens/${file}`);
     if (file !== 'parts.js') assert.doesNotMatch(code, /<Text[\s>]/, `${file} draws its own text, which would grow without a limit`);
-    for (const [, cap] of code.matchAll(/maxFontSizeMultiplier=\{([\d.]+)\}/g)) assert.ok(Number(cap) <= 1.35, `${file}: ${cap}`);
+    for (const [, cap] of code.matchAll(/maxFontSizeMultiplier=\{([^}]*)\}/g)) assert.ok(cap === 'GROWS' || cap === 'limitOf(more.maxFontSizeMultiplier)' || (Number(cap) > 0 && Number(cap) <= 1.35), `${file}: ${cap}`);
   }
+});
+test('no caller\'s value lifts the text limit: not a larger one, not 0, not a non-number', () => {
+  const [, body] = read('screens/parts.js').match(/export const limitOf = asked => (.*);\n/), limitOf = new Function('asked', 'GROWS', `return ${body}`);
+  assert.deepEqual([1.2, 1.6, 0, -1, NaN, undefined, null].map(asked => limitOf(asked, 1.35)), [1.2, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35]);
 });
