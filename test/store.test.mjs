@@ -373,24 +373,24 @@ test('live: Done takes the step off at once, can be undone, waits for a connecti
   await s.look();
   assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['followed_up', 'app-2'], ['replied', 'app-1']]);
 });
-test('live: an offer is dismissed and an interview cancelled as on the Mac, each taking only its own row', async () => {
+test('live: an interview is cancelled as on the Mac, taking only its own row; an offer offers its posting, no Dismiss yet', async () => {
   const step = (app, kind) => ({kind, app, title: `${kind} Quarry`, company: 'Quarry', line: '', due: '', tone: 'bad', button: 'Open email', link: 'https://mail.google.com/m', job: 'https://jobs.example/1'});
   const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1', 'offer'), step('app-2', 'reply'), step('app-2', 'prepare')]}, act: {status: 0}});
   await s.phone.load(); await s.look();
   const next = () => s.phone.view().lists.next, rows = () => next().map(one => one.title);
-  assert.deepEqual(next().map(one => [one.ways?.map(way => way.label), one.posting]), [[['Dismiss'], 'https://jobs.example/1'], [undefined, undefined], [['Dismiss interview'], 'https://jobs.example/1']]);
+  assert.deepEqual(next().map(one => [one.ways?.map(way => way.label), one.posting]), [[[], 'https://jobs.example/1'], [undefined, undefined], [['Dismiss interview'], 'https://jobs.example/1']]);
   assert.match(next()[2].ways[0].ask, /^Dismiss the interview with Quarry\?\n\n.*logged as cancelled\. The job itself stays as it is\.$/);
-  await s.phone.press('withdraw', 'app-2'); await s.phone.press('interview_cancelled', 'app-1'); await settle();
+  await s.phone.press('withdraw', 'app-1'); await s.phone.press('interview_cancelled', 'app-1'); await settle();
   assert.deepEqual([rows().length, s.sent.length], [3, 0], 'a row without that way out takes no such press');
   await s.phone.press('interview_cancelled', 'app-2'); await settle();
   assert.deepEqual([rows(), s.phone.view().undoing], [['offer Quarry', 'reply Quarry'], 'interview_cancelled'], 'the reply stays');
   await s.phone.undo(); await settle();
   assert.deepEqual([rows().length, s.sent.length], [3, 0], 'taken back before it left');
-  await s.phone.press('interview_cancelled', 'app-2'); await s.phone.press('replied', 'app-2'); await s.phone.press('withdraw', 'app-1'); s.phone.left(); await settle();
-  assert.deepEqual(rows(), []);
+  await s.phone.press('interview_cancelled', 'app-2'); await s.phone.press('replied', 'app-2'); s.phone.left(); await settle();
+  assert.deepEqual(rows(), ['offer Quarry']);
   s.answers = {...s.answers, act: {status: 200, ok: true, rev: 'r2'}}; s.sent.length = 0;
   await s.look();
-  assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['interview_cancelled', 'app-2'], ['replied', 'app-2'], ['withdraw', 'app-1']], 'a Done after it does not swallow the cancel');
+  assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['interview_cancelled', 'app-2'], ['replied', 'app-2']], 'a Done after it does not swallow the cancel');
 });
 test('Done is nothing without the live database or a step that names its application', async () => {
   const s = livePhone({...ONLINE, act: {status: 200, ok: true, rev: 'r2'}});
