@@ -590,3 +590,17 @@ test('with a screen reader on, there is longer to undo a Dismiss', async () => {
   await p.press('dismiss', 'a'); await later();
   assert.equal(posts(), 1, 'without one it is the short time again');
 });
+test('a Save on the job of a waiting Dismiss settles it: no Undo is left that would bring back what the Save replaced', async () => {
+  const {p, stored} = await dismissing({undoMs: 60_000});
+  await p.press('dismiss', 'a'); await p.press('save', 'a'); await settle();
+  assert.equal(p.view().undo, null);
+  await p.undo(); await settle();
+  assert.equal(stored().at(-1), 'save a');
+});
+test('a press made while a send fails gets one more try, not a run of them', async () => {
+  const {w, p, posts} = await dismissing({undoMs: 60_000});
+  w.down = true;
+  const first = p.press('save', 'a'), second = p.press('save', 'b');
+  await first; await second; await later();
+  assert.ok(posts() <= 2, `posted ${posts()} times`);
+});

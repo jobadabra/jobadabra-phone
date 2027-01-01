@@ -15,10 +15,6 @@ const TABS = [['Focus', 'target'], ['Jobs', 'briefcase'], ['Applying', 'send']];
 const NO_STEPS = {filling: [], needs: [], ready: [], sent: []};
 const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
 
-/**
- * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses.
- * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
- */
 /** Said for a few seconds after a Dismiss, over the foot of the list, with the way back. */
 function Undo({onPress}) {
   const c = useTheme();
@@ -30,6 +26,11 @@ function Undo({onPress}) {
     </View>
   );
 }
+
+/**
+ * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses. `undo`: the Dismiss that can still be taken back, with `onUndo()`.
+ * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
+ */
 export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
