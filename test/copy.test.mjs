@@ -165,3 +165,9 @@ test('a press the computer has taken counts as received, also where the phone ne
   const [left] = answered([{id: 'p1', what: 'apply', job: 'a', at: NOW}], lists({jobs, took: ['p1']}), NOW).presses;
   assert.equal(left.sent, true);
 });
+test('an Apply whose job is gone from the copy stays until the computer has answered it', () => {
+  const press = {id: 'p1', what: 'apply', job: 'a', at: NOW}, gone = lists({jobs: []});
+  assert.equal(answered([press], gone, NOW).presses.length, 1, 'our site never had it');
+  assert.equal(answered([{...press, sent: true}], gone, NOW).presses.length, 1, 'our site has it, the computer has not said');
+  assert.equal(answered([press], lists({jobs: [], took: ['p1']}), NOW).presses.length, 0, 'the computer took it');
+});

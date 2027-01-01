@@ -433,3 +433,53 @@ test('a press made while a look is under way is not left for the next one', asyn
     assert.equal(one.presses.size, n + 1, `pressed ${n} steps into a look`);
   }
 });
+const posted = w => w.calls.filter(call => call === 'POST press').length;
+test('at every look the waiting presses go first, also when the lists cannot be had', async () => {
+  const w = world(), keys = phoneKeys(); let failing = false;
+  const c = createConnection({keys, call: (method, path, options) => (failing && path.startsWith('lists') ? Promise.resolve({status: 500}) : w.call(method, path, options))});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  w.down = true; await p.press('apply', 'a'); await settle(); w.down = false;
+  w.calls.length = 0; await p.tick();
+  assert.deepEqual(w.calls.filter(call => /press|lists/.test(call)).map(call => call.split('?')[0]), ['POST press', 'GET lists'], 'the press before the lists');
+  w.down = true; await p.press('save', 'a'); await settle(); w.down = false; failing = true;
+  await p.tick();
+  assert.equal(one.presses.size, 2, 'a failed list does not hold the press back');
+});
+test('an Apply made without a connection still goes when the next copy no longer holds its job', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  w.down = true; await p.press('apply', 'a'); await settle(); w.down = false;
+  w.copy(made({apply: 1, jobs: [{...JOB, id: 'b'}]}), 6); await p.tick();
+  assert.equal(one.presses.size, 1);
+});
+test('no press is locked while the computer\'s new key is being taken', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy(made(), 5); await p.tick();
+  const take = p.keys.takeLock; let release;
+  p.keys.takeLock = async (...args) => { await take(...args); await new Promise(resolve => { release = resolve; }); };
+  w.copy(made(), 6, {key: 'key-0002', rename: true}); const look = p.tick(); await settle();
+  await p.press('save', 'a'); await settle();
+  assert.equal(posted(w), 0, 'it waits for the key');
+  release(); await look; await settle();
+  assert.equal(one.presses.size, 1);
+});
+test('Disconnect sends what still waits first, and does not wait for ever', async () => {
+  const w = world(), keys = phoneKeys(), c = createConnection({keys, call: w.call, flushMs: 30});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made(), 5); await p.tick();
+  w.down = true; await p.press('save', 'a'); await settle(); w.down = false;
+  await p.disconnect();
+  assert.deepEqual([one.presses.size, p.view().screen], [1, 'start']);
+  await connected(w, p); w.copy(made(), 5); await p.tick();
+  w.hook = (method, path) => (path === 'press' ? new Promise(() => {}) : undefined);
+  await p.press('save', 'a'); await p.disconnect();
+  assert.equal(p.view().screen, 'start', 'gone after the short wait, with or without the press');
+});
+test('connecting anew sends what still waits to the computer it was pressed for', async () => {
+  const w = world(), p = await phone(w), first = await connected(w, p);
+  w.copy(made(), 5); await p.tick();
+  w.down = true; await p.press('save', 'a'); await settle(); w.down = false;
+  await connected(w, p);
+  assert.equal(first.presses?.size, 1);
+});
