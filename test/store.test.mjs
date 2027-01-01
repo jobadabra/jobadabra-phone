@@ -206,3 +206,154 @@ test('nothing about the store is logged or written', () => {
   const source = readFileSync(new URL('../lib/store.mjs', import.meta.url), 'utf8');
   assert.ok(!/console\.|keys\.|AsyncStorage|FileSystem/.test(source));
 });
+
+/** A phone already connected, whose account has moved (`moved: true` on the store's answers). `answers`: what our site says, by path; 0 = no internet. */
+function livePhone(answers, file = {text: ''}) {
+  const asked = [], sent = [];
+  const s = {asked, sent, file, answers, now: NOW, forgot: 0};
+  const saved = JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k'}, next: null, leaving: []});
+  const keys = {load: async () => file.known || saved, save: async text => { file.known = text; }, kept: async () => s.file.text || null, keep: async (_, text) => { s.file.text = text; },
+    forget: async () => { s.file.text = ''; s.forgot++; }, random: n => new Uint8Array(n).fill(++s.count), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
+  s.count = 0;
+  s.call = async (method, path, {body} = {}) => { asked.push(path); if (body) sent.push(body); const key = Object.keys(s.answers).find(each => path.startsWith(each)); if (typeof s.answers[key] === 'function') return s.answers[key](body); return s.answers[key] || {status: 404}; };
+  s.phone = createConnection({keys, call: s.call, now: () => s.now});
+  s.look = async () => { await s.phone.tick(); await settle(); };
+  return s;
+}
+const FOCUS = {status: 200, ok: true, rev: 'f1', items: [{kind: 'reply', title: 'Reply to Quarry', company: 'Quarry', line: '', due: '', tone: 'info', button: '', link: '', job: ''}]};
+const ONLINE = {store: full([job('a', 0)], {moved: true}), '/api/store/focus': FOCUS};
+
+test('live: only our server is read, Focus is the site\'s own, and nothing says "from your computer"', async () => {
+  const s = livePhone(ONLINE);
+  await s.phone.load(); await s.look();
+  const view = s.phone.view();
+  assert.deepEqual([view.lists.jobs.map(one => one.id), view.lists.next.map(one => one.title), view.made, view.away, view.live, view.asOf], [['a'], ['Reply to Quarry'], '', null, null, '']);
+  s.asked.length = 0;
+  s.now += 20_000; await s.look();
+  assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
+});
+test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
+  const first = livePhone(ONLINE);
+  await first.phone.load(); await first.look();
+  const again = livePhone({store: {status: 0}}, first.file);
+  again.now = NOW + 3_600_000;
+  await again.phone.load(); await again.look(); await again.look();
+  const view = again.phone.view();
+  assert.deepEqual([view.offline, view.lists.jobs.map(one => one.id), view.lists.next.length], [true, ['a'], 1]);
+  assert.match(ageLine(view), /^As of \d{1,2} \w{3}, \d\d:\d\d$/);
+});
+test('live: the yes taken back or this phone disconnected removes what was kept', async () => {
+  for (const reply of [{status: 401}, {status: 403, ok: false, error: 'no consent'}, {status: 410, ok: false, error: 'disconnected'}]) {
+    const s = livePhone(ONLINE);
+    await s.phone.load(); await s.look();
+    assert.ok(s.file.text);
+    s.answers = {store: reply};
+    s.now += 61_000; await s.look();
+    assert.deepEqual([s.file.text, s.phone.view().lists], ['', null], String(reply.status));
+  }
+});
+test('live: Save is written straight to the database; "gone" ends it, no internet keeps it', async () => {
+  const s = livePhone({...ONLINE, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('save', 'a'); await settle();
+  assert.deepEqual([s.sent.at(-1).what, s.sent.at(-1).job, s.phone.view().lists.saved], ['save', 'a', ['a']]);
+  s.answers = {...ONLINE, act: {status: 200, ok: true, rev: 'r2'}};
+  await s.look();
+  assert.equal(s.sent.length, 2);
+  assert.equal(s.sent[0].opId, s.sent[1].opId);
+  s.answers = {...ONLINE, act: {status: 404, error: 'gone'}};
+  await s.phone.press('save', 'a'); await settle(); await s.look();
+  assert.equal(s.sent.length, 3);
+  assert.deepEqual(s.phone.view().lists.saved, []);
+});
+test('an answer without `moved` is the old way: the copy is asked for and nothing of the server\'s is kept; moving back removes what was', async () => {
+  const old = livePhone({store: full([job('a', 0)]), lists: {status: 200, ok: true, n: 0}});
+  await old.phone.load(); await old.look(); old.now += 20_000; await old.look();
+  assert.ok(old.asked.includes('lists?after=0') && !old.asked.includes('/api/store/focus'));
+  assert.equal(old.file.text, '');
+  const back = livePhone(ONLINE);
+  await back.phone.load(); await back.look();
+  assert.ok(back.file.text);
+  back.answers = {store: full([job('a', 0)], {rev: 'r2'}), lists: {status: 200, ok: true, n: 0}};
+  back.now += 61_000; await back.look();
+  assert.equal(back.file.text, '');
+});
+test('Save and Dismiss of one job pressed with no internet end as the last one pressed', async () => {
+  for (const order of [['save', 'dismiss'], ['dismiss', 'save'], ['save', 'unsave', 'dismiss', 'save']]) {
+    const s = livePhone({...ONLINE, act: {status: 0}});
+    await s.phone.load(); await s.look();
+    for (const what of order) { await s.phone.press(what, 'a'); await settle(); }
+    s.phone.left(); await settle();
+    s.sent.length = 0;
+    s.answers = {...ONLINE, act: {status: 200, ok: true, rev: 'r2'}};
+    await s.look(); await settle();
+    assert.equal(s.sent.at(-1)?.what, order.at(-1), order.join(' '));
+    assert.equal(s.sent.filter(one => one.what !== order.at(-1)).length, 0, 'nothing pressed before it arrives after it');
+  }
+});
+
+test('while the account is being moved on our server, the last lists stay and say when they are from; after it, nothing is said again', async () => {
+  const s = livePhone({...ONLINE});
+  await s.phone.load(); await s.look();
+  const before = s.phone.view().lists;
+  assert.equal(s.phone.view().asOf, '');
+  s.answers = {store: {status: 503, ok: false, error: 'moving'}};
+  s.now += 61_000; await s.look(); await s.look();
+  assert.deepEqual(s.phone.view().lists, before);
+  assert.match(s.phone.view().asOf, /^As of /);
+  s.answers = {...ONLINE}; s.now += 61_000; await s.look();
+  assert.equal(s.phone.view().asOf, '');
+});
+test('live: Done takes the step off at once, can be undone, waits for a connection and then says what happened', async () => {
+  const step = (app, kind) => ({kind, app, title: `${kind} Quarry`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1', 'reply'), step('app-2', 'follow_up'), step('app-3', 'prepare')]}, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  const next = () => s.phone.view().lists.next;
+  assert.deepEqual(next().map(one => [one.app, one.done]), [['app-1', 'replied'], ['app-2', 'followed_up'], [undefined, undefined]], 'an interview has no Done');
+  await s.phone.press('replied', 'app-1');
+  assert.deepEqual([next().length, s.phone.view().undoing], [2, 'replied']);
+  await s.phone.undo(); await settle();
+  assert.deepEqual([next().length, s.sent.length], [3, 0], 'taken back before it left');
+  await s.phone.press('followed_up', 'app-2'); await s.phone.press('replied', 'app-1');   // the second press sends the first on its way
+  await settle();
+  assert.equal(next().length, 1);
+  assert.deepEqual([s.sent.map(body => [body.what, body.job]).at(-1), next().length], [['followed_up', 'app-2'], 1]);
+  s.phone.left(); await settle();
+  s.answers = {...s.answers, act: {status: 200, ok: true, rev: 'r2'}}; s.sent.length = 0;
+  await s.look();
+  assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['followed_up', 'app-2'], ['replied', 'app-1']]);
+});
+test('Done is nothing without the live database or a step that names its application', async () => {
+  const s = livePhone({...ONLINE, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look(); s.sent.length = 0;
+  await s.phone.press('replied', 'nobody'); await settle();
+  assert.deepEqual(s.sent, []);
+});
+test('live: a press our site calls malformed does not hold back the ones after it', async () => {
+  const step = app => ({kind: 'reply', app, title: `reply ${app}`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1'), step('app-2')]}, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('replied', 'app-1'); await s.phone.press('replied', 'app-2'); s.phone.left(); await settle();
+  s.answers = {...s.answers, act: body => (body.job === 'app-1' ? {status: 400, ok: false, error: 'bad body'} : {status: 200, ok: true, rev: 'r2'})};
+  s.sent.length = 0;
+  await s.look();
+  assert.deepEqual(s.sent.map(body => body.job), ['app-1', 'app-2']);
+});
+test('live: a 404 keeps a moved account\'s lists, dated, and does not send it back to the copy', async () => {
+  const s = livePhone({...ONLINE});
+  await s.phone.load(); await s.look();
+  const before = s.phone.view().lists, kept = s.file.text;
+  s.answers = {...ONLINE, store: {status: 404}}; s.now += 61_000; await s.look();
+  assert.deepEqual(s.phone.view().lists, before);
+  assert.match(s.phone.view().asOf, /^As of /);
+  assert.equal(s.file.text, kept);
+});
+test('live: a sent Done stays off its step until Focus answers', async () => {
+  const step = app => ({kind: 'reply', app, title: `reply ${app}`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const focus = {status: 200, ok: true, rev: 'f1', items: [step('app-1')]};
+  const s = livePhone({...ONLINE, '/api/store/focus': focus, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('replied', 'app-1'); s.phone.left(); await settle();
+  s.answers = {...s.answers, '/api/store/focus': {status: 500}}; s.now += 61_000; await s.look();
+  assert.deepEqual(s.phone.view().lists.next, []);
+});

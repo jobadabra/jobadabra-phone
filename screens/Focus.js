@@ -7,7 +7,7 @@ import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 
-export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, openJob, openRow, openStep, openForm, onSub, onPhone}) {
+export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, done, openJob, openRow, openStep, openForm, onSub, onPhone}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [];
   const none = !next.length && !needs.total && !ready.total && !matches.length && !mail.length;
   const section = (title, step, {groups, total}) => (total ? (
@@ -36,7 +36,8 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
               <View style={[styles.center, {width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface2}]}><Icon name={item.icon} color={c.ink2} /></View>
               <View style={styles.grow}>
                 <Name>{item.title}</Name>{item.lines.map(line => <Muted key={line}>{line}</Muted>)}
-                <View style={styles.does}>{item.pill ? <Pill text={item.pill} tone={item.tone} dot /> : null}{item.button ? <Button text={item.button} style={styles.right} off={off && item.does !== 'job'} onPress={() => does(item)} /> : null}</View>
+                <View style={styles.does}>{item.pill ? <Pill text={item.pill} tone={item.tone} dot /> : null}<View style={[styles.row, styles.right, {gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end'}]}>
+                  {item.done && done ? <Button text="Done" kind="plain" onPress={() => done(item.done, item.app)} /> : null}{item.button ? <Button text={item.button} off={off && item.does !== 'job'} onPress={() => does(item)} /> : null}</View></View>
               </View>
             </Card>
           ))}

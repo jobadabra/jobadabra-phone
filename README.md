@@ -16,6 +16,7 @@ employer <-- TCP, mobile data only -- this app <== one WebSocket, many connectio
 | The same with made-up jobs (example build, or "See an example") | `lib/example.mjs` |
 | Connecting to the person's computer | `screens/Connect.js`, `lib/connection.mjs`, `lib/pair.mjs` |
 | The same lists read from our server's store, when the site offers it (else the locked copy) | `lib/store.mjs` |
+| For an account moved to the one live database (our site says `moved`): only our server is read, Save and Dismiss are written there, the last answer is kept for no internet | `lib/connection.mjs` (`change`, `act`), `lib/store.mjs` |
 | This phone's keys, in the Keychain, and the locked copy in a protected file | `modules/phone-keys/`; its crypto against the computer's: `test/sealing/` |
 | The camera that reads the computer's code | `modules/code-scanner/` |
 | The link and the site's calls | `lib/site.mjs` |

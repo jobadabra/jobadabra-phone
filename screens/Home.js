@@ -16,12 +16,12 @@ const NO_STEPS = {filling: [], needs: [], ready: [], sent: []};
 const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
 
 /** Said for a few seconds after a Dismiss, over the foot of the list, with the way back. */
-function Undo({onPress}) {
+function Undo({said, onPress}) {
   const c = useTheme();
-  useEffect(() => { AccessibilityInfo.announceForAccessibility('Dismissed.'); }, []);
+  useEffect(() => { AccessibilityInfo.announceForAccessibility(said); }, []);
   return (
     <View style={{position: 'absolute', left: 16, right: 16, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 8, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface}}>
-      <T style={styles.grow}>Dismissed.</T>
+      <T style={styles.grow}>{said}</T>
       <Button text="Undo" onPress={onPress} style={{minHeight: 44}} />
     </View>
   );
@@ -31,7 +31,7 @@ function Undo({onPress}) {
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses. `undo`: the Dismiss that can still be taken back, with `onUndo()`.
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, looked, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
   const {next, jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
@@ -43,7 +43,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   const common = {state, fresh, onSub, onPhone, openForm, openJob};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? openJob(item.job) : web(item.does));
   const screens = {
-    Focus: () => <Focus {...common} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
+    Focus: () => <Focus {...common} done={done} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, query, setQuery, save}} unseen={unseen} looked={looked} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={openRow} />,
   };
@@ -53,7 +53,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
         {open ? <Job job={jobs.find(job => job.id === open.id) || open} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
-        {undo && !open ? <Undo key={undo} onPress={onUndo} /> : null}
+        {undo && !open ? <Undo key={undo} said={undoing && undoing !== 'dismiss' ? 'Done.' : 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
         {open ? null : <View style={{flexDirection: 'row', paddingHorizontal: 16}}>
