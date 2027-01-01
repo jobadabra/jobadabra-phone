@@ -339,3 +339,21 @@ test('live: a press our site calls malformed does not hold back the ones after i
   await s.look();
   assert.deepEqual(s.sent.map(body => body.job), ['app-1', 'app-2']);
 });
+test('live: a 404 keeps a moved account\'s lists, dated, and does not send it back to the copy', async () => {
+  const s = livePhone({...ONLINE});
+  await s.phone.load(); await s.look();
+  const before = s.phone.view().lists, kept = s.file.text;
+  s.answers = {...ONLINE, store: {status: 404}}; s.now += 61_000; await s.look();
+  assert.deepEqual(s.phone.view().lists, before);
+  assert.match(s.phone.view().asOf, /^As of /);
+  assert.equal(s.file.text, kept);
+});
+test('live: a sent Done stays off its step until Focus answers', async () => {
+  const step = app => ({kind: 'reply', app, title: `reply ${app}`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const focus = {status: 200, ok: true, rev: 'f1', items: [step('app-1')]};
+  const s = livePhone({...ONLINE, '/api/store/focus': focus, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('replied', 'app-1'); s.phone.left(); await settle();
+  s.answers = {...s.answers, '/api/store/focus': {status: 500}}; s.now += 61_000; await s.look();
+  assert.deepEqual(s.phone.view().lists.next, []);
+});
