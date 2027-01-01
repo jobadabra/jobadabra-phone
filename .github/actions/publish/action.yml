@@ -40,11 +40,18 @@ runs:
         EXPO_TOKEN: ${{ inputs.token }}
         MESSAGE: ${{ inputs.message }}   # through env, never inlined in the script
         EXPECT: ${{ inputs.expect }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         eas="$RUNNER_TEMP/eas/node_modules/.bin/eas"; runtime() { jq -r '[.. | objects | .runtimeVersion? // empty] | first // empty' "$1"; }
         # A run that started later than a newer merge must not put older code on top of it.
-        head="$(git ls-remote origin refs/heads/main | cut -f1)"
-        if [ "$head" != "$GITHUB_SHA" ]; then echo "Nothing was published here: main has moved on (or could not be read), and the newer merge's run publishes." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" || head=''
+        [ -n "$head" ] || { echo "Nothing was published: where main is now could not be read." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+        if [ "$head" != "$GITHUB_SHA" ]; then echo "Nothing was published here: main has moved on, and the newer merge's run publishes." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        # From Linux only with a fingerprint to hold to, worked out again here, from what was just installed, before anything goes out.
+        if [ "$RUNNER_OS" = Linux ]; then
+          here="$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" || here=''
+          if [ -z "$EXPECT" ] || [ "$here" != "$EXPECT" ]; then echo "Nothing was published from Linux: the built-in iPhone parts could not be shown to be the checked ones. It goes after the Mac checks." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        fi
         # A failed read is told apart from a first publish (no update yet): it no longer reads as "native parts changed".
         listed=yes; "$eas" update:list --branch preview --platform ios --limit 1 --json --non-interactive > "$RUNNER_TEMP/before.json" 2> "$RUNNER_TEMP/before.err" || { listed=no; echo '{}' > "$RUNNER_TEMP/before.json"; }
         before="$(runtime "$RUNNER_TEMP/before.json")"

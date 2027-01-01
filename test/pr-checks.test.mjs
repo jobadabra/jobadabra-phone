@@ -52,6 +52,7 @@ test('a screen change comes with pictures, or says why nothing looks different',
   const shown = '| What changed | Before | After |\n|---|---|---|\n| Focus | ![a](https://x/a.png) | ![b](https://x/b.png) |';
   assert.equal(picturesMissing(['lib/lists.mjs'], 'No screenshots: none'), '');
   assert.equal(picturesMissing(['screens/Focus.js'], shown), '');
+  assert.equal(picturesMissing(['screens/Focus.js'], `${shown}\nThe words "No screenshots" are refused without these.`), '');
   assert.equal(picturesMissing(['App.js'], 'No visible change: a comment only'), '');
-  for (const body of ['', 'No screenshots: not looked at on a screen yet.', `${shown}\nNo screenshots: later`, 'see ![a](https://x/a.png)']) assert.match(picturesMissing(['screens/Focus.js'], body), /screens\/Focus\.js changed/);
+  for (const body of ['', 'No screenshots: not looked at on a screen yet.', 'see ![a](https://x/a.png)']) assert.match(picturesMissing(['screens/Focus.js'], body), /screens\/Focus\.js changed/);
 });

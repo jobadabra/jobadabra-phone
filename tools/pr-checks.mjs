@@ -1,5 +1,5 @@
 // What the workflows decide: the Mac jobs only when the built-in iPhone parts may differ; on a description edit the app checks that already ran for that head; whether a merge may be published before the Mac checks; that a screen change comes with pictures.
-// Why (owner, 1 January 2027: "yes" to Linux-only PR checks unless the built-in iPhone parts change): the Mac jobs waited hours in the queue for changes that are JavaScript only. Every merge to main still runs all of them before anything reaches a phone.
+// Why (owner, 1 January 2027: "yes" to Linux-only PR checks unless the built-in iPhone parts change): the Mac jobs waited hours in the queue for changes that are JavaScript only. Every merge to main still runs all of them; publishing waits for them unless the built-in parts are those of the last good run (phone-updates.yml).
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
@@ -52,8 +52,9 @@ const DRAWS = /^(screens\/|App\.js$|FormFlow\.js$)/;
 export function picturesMissing(changed, body) {
   const drawn = (changed || []).find(file => DRAWS.test(file)), text = String(body || '');
   if (!drawn || /^\W*No visible change: \S/im.test(text)) return '';
+  if (/^\|.*(!\[|<img )/m.test(text)) return '';
   if (/no screenshots/i.test(text)) return `${drawn} changed, and "No screenshots" is not taken here: take before and after pictures in the iOS simulator (made-up jobs only), or write "No visible change: <why>".`;
-  return /^\|.*(!\[|<img )/m.test(text) ? '' : `${drawn} changed: the description needs before and after pictures in its "What changed | Before | After" table, or "No visible change: <why>".`;
+  return `${drawn} changed: the description needs before and after pictures in its "What changed | Before | After" table, or "No visible change: <why>".`;
 }
 
 const [command, ...args] = process.argv.slice(2);
