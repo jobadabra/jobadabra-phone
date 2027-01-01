@@ -37,6 +37,6 @@ test('the workflows use it so, and every merge to main still runs every Mac job'
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8'), pr = readFileSync('.github/workflows/pr-checks.yml', 'utf8');
   assert.equal(ci.match(/if: needs\.bundle\.outputs\.mac != 'false'/g).length, 2);
   assert.match(ci, /if: github\.event_name != 'pull_request'\n\s+run: echo "mac=true"/);
-  assert.match(pr, /if: github\.event\.action != 'edited'/);
-  assert.match(pr, /if: github\.event\.action == 'edited'/);
+  assert.match(pr, /if: github\.event\.action != 'edited' \|\| github\.event\.changes\.base\n/);
+  assert.equal(pr.match(/if: github\.event\.action == 'edited' && !github\.event\.changes\.base\n/g).length, 2, 'a changed base runs the app checks, not the reuse');
 });
