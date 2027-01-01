@@ -106,3 +106,14 @@ test('Save or Dismiss pressed after Apply does not take the asking back before i
   assert.deepEqual(pressed([apply], save).map(one => one.what), ['apply', 'save']);
   assert.deepEqual(pressed([save], {id: '3', what: 'unsave', job: 'a'}).map(one => one.what), ['unsave']);
 });
+
+test('Dismiss takes back an asking that has not left, and a dismissed job waits for nothing', () => {
+  const apply = {id: '1', what: 'apply', job: 'a', at: NOW}, dismiss = {id: '2', what: 'dismiss', job: 'a', at: NOW};
+  assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['dismiss']);
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], shown = drawn(lists({jobs, apply: 1}), [{...apply, sent: true}, dismiss], NOW);
+  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling], [false, false, []]);
+});
+test('Apply is not offered where an application has the same title and company, whichever posting it is', () => {
+  const job = (id, place) => ({id, role: 'Office Assistant', company: 'Practice Co', place});
+  assert.deepEqual(drawn(lists({jobs: [job('x', 'Zurich'), job('y', 'Geneva')], apply: 1, applying: [app('1')]}), [], NOW).jobs.map(one => one.canApply), [false, false]);
+});
