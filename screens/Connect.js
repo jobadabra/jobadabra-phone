@@ -184,8 +184,10 @@ export default function Connect({openForm, onLink, start}) {
   if (page === 'leave' && view.screen === 'connected') return (
     <Message icon="key" title="Disconnect this phone?" text="Your lists and their key are deleted from this phone now. To see them here again, connect it again.">
       <Act text="Disconnect" main onPress={() => { setPage(''); at.disconnect(); }} /><Act text="Keep it connected" onPress={() => setPage('')} /></Message>);
+  // Owner, 1 January 2027, approved these words for an account whose data has moved to our database: its lists no longer come from the computer.
+  const title = view.moved ? 'Connected' : 'Connected to your computer';
   if (page === 'phone' && view.screen === 'connected') return (
-    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')} back={() => setPage('')} foot={<Build />}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
+    <Message icon="tick" title={title} text={view.moved ? 'This iPhone shows your lists from our servers.' : 'This iPhone shows the lists from your computer.'} note={untold || (view.offline ? 'No connection. Trying again…' : '')} back={() => setPage('')} foot={<Build />}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
   const again = <Act text="How to connect" main onPress={connect} />, close = <Act text="Close" onPress={leave} />;
   const SCREENS = {
     loading: () => <Opening still={still} />,
@@ -205,7 +207,7 @@ export default function Connect({openForm, onLink, start}) {
     'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
     // Nothing is said about the person's jobs before the first copy opened: no lists is not the same as empty lists.
     connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept, unseen: view.unseen}} looked={() => at.looked()} state={view.offline ? 'offline' : 'list'} fresh={ageLine(view)} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} done={(what, app) => at.press(what, app)} undoing={view.undoing} undo={view.undo} onUndo={() => at.undo()} apply={id => at.press('apply', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
-      : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
+      : <Message title={title} text={view.moved ? 'Your lists are on their way.' : 'Your lists are on their way. Keep Jobadabra open on your computer.'} busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   // A moment's cover over the kept lists (lib/connection.mjs `checking`): the screens stay mounted, so the tab and the open job are not lost.
   return <View style={{flex: 1}}>{SCREENS[view.screen]()}<Cover up={view.screen === 'connected' && !!view.checking} still={still} /></View>;

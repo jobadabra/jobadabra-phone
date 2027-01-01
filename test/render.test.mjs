@@ -148,3 +148,19 @@ test('the opening screen covers the kept lists while they are checked, and the p
   assert.ok(!draw(element(Connect, {openForm: nothing, start: {view: connected}})).includes('Jobadabra'), 'no cover once checked');
   has(draw(element(Connect, {openForm: nothing, start: {page: 'phone', view: connected}})), 'Version ');
 });
+test('the words about where the lists come from change only for an account whose data has moved', () => {
+  const {default: Connect} = screen('Connect');
+  const connected = {screen: 'connected', number: '', offline: false, telling: false, lists, kept: {}, live: null, made: ''};
+  const words = view => draw(element(Connect, {openForm: nothing, start: view}));
+  for (const [moved, said, unsaid] of [
+    [false, ['Connected to your computer', 'This iPhone shows the lists from your computer.'], ['our servers']],
+    [true, ['Connected', 'This iPhone shows your lists from our servers.'], ['your computer']]]) {
+    const page = words({page: 'phone', view: {...connected, moved}});
+    for (const one of said) has(page, one);
+    for (const one of unsaid) assert.ok(!page.join(' ').includes(one), `${moved}: ${one}`);
+    const wait = words({view: {...connected, moved, lists: null}});
+    has(wait, moved ? 'Your lists are on their way.' : 'Your lists are on their way. Keep Jobadabra open on your computer.');
+    assert.equal(wait.join(' ').includes('your computer'), !moved);
+  }
+});
+

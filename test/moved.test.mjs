@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createConnection} from '../lib/connection.mjs';
+import {answered, drawn} from '../lib/copy.mjs';
 
 const NOW = Date.parse('2027-01-05T12:00:00Z'), settle = () => new Promise(resolve => setTimeout(resolve, 5));
 const job = (id, role) => ({list: 'jobs', id, order: 0, role, company: 'Quarry', place: 'Bern', mode: '', fit: 80, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false});
@@ -104,10 +105,11 @@ test('moved back before a press was taken: 409 keeps it, and it then goes to the
   assert.deepEqual(s.waiting().map(one => one.sent), [true], 'kept until the computer says it took it');
 });
 
-// What a move does to presses made before or around it. These say what the person sees today; each is a gap, named for the owner.
-const onDisk = (presses, moved = true) => ({known: JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k', moved, presses}, next: null, leaving: []}), kept: ''});
+// Presses made before or around a move.
+const onDisk = presses => ({known: JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k', moved: false, presses}, next: null, leaving: []}), kept: ''});
+const NONE = {status: 200, ok: true, n: 0};
 
-test('the database says the job is under way (409 "sent"): the press goes, the job shows as it is, and no word says why', async () => {
+test('the database says the job is under way (409 "sent"): the press goes and the job shows as it is', async () => {
   const s = phone(ONLINE);
   await s.start(); await s.look();
   s.answers = {...ONLINE, act: {status: 409, error: 'sent'}};
@@ -115,25 +117,41 @@ test('the database says the job is under way (409 "sent"): the press goes, the j
   assert.deepEqual([s.sent.length, s.waiting(), s.seen().saved, s.phone.view().kept], [1, [], [], {}]);
 });
 
-test('an Apply still waiting when the account moved stays "Not sent yet" and is asked for at every look: the database takes no Apply', async () => {
-  const s = phone({...ONLINE, act: {status: 400, error: 'bad body'}}, onDisk([{id: 'press-apply-1', what: 'apply', job: 'a', at: NOW}]));
+for (const [name, press] of [['not sent yet', {}], ['taken by our server', {sent: true}], ['taken by the computer', {sent: true, taken: true}]]) {
+  test(`an Apply ${name} when the account moves is dropped with "Finish this on your computer", and never sent by itself, also after the way back`, async () => {
+    const s = phone(ONLINE, onDisk([{id: 'press-apply-1', what: 'apply', job: 'a', at: NOW, ...press}]));
+    await s.start(); await s.look(); await s.look();
+    const shown = () => s.phone.view().lists.jobs[0];
+    assert.deepEqual([shown().waiting, shown().refused, shown().canApply, s.phone.view().lists.steps.filling], [false, 'Finish this on your computer', false, []]);
+    s.sent.length = 0;
+    await s.look(); await s.look();
+    s.answers = {...ONLINE, lists: NONE, press: {status: 200}, store: store([job('a', 'From the database')], {moved: false, rev: 'r9'})};
+    s.phone.left(); await s.look(); await s.look(); await s.look();
+    assert.deepEqual(s.sent, []);
+  });
+}
+
+test('a press our server took before the move stays on screen until the account\'s record has it', async () => {
+  const s = phone(ONLINE, onDisk([{id: 'press-save-1', what: 'save', job: 'a', at: NOW, sent: true}, {id: 'press-done-1', what: 'replied', job: 'app-1', at: NOW, sent: true}]));
   await s.start(); await s.look(); await s.look();
-  const shown = s.phone.view().lists.jobs[0];
-  assert.deepEqual([shown.waiting, shown.unsent, shown.canApply], [true, true, false]);
-  assert.ok(s.sent.length > 1 && s.waiting().length === 1);
+  assert.deepEqual([s.sent, s.seen().saved, s.seen().next, s.waiting().length], [[], ['a'], [], 2]);
+  s.answers = {...ONLINE, store: store([{...job('a', 'From the database'), saved: true}], {rev: 'r2'}), '/api/store/focus': {status: 200, ok: true, rev: 'f2', items: []}};
+  await s.look();
+  assert.deepEqual([s.waiting(), s.seen().saved, s.seen().next], [[], ['a'], []]);
 });
 
-test('a press the computer had not yet collected when the account moved leaves the phone with the database\'s first answer', async () => {
+test('a press the record never takes is let go after 14 days', async () => {
   const s = phone(ONLINE, onDisk([{id: 'press-save-1', what: 'save', job: 'a', at: NOW, sent: true}]));
   await s.start(); await s.look();
-  assert.deepEqual([s.sent.length, s.waiting(), s.seen().saved], [0, [], []]);
+  s.answers = {...ONLINE, store: store([job('a', 'From the database')], {rev: 'r2'})};
+  await s.look(14 * 86_400_000);
+  assert.deepEqual([s.waiting(), s.seen().saved], [[], []]);
 });
 
-test('a Done still waiting at the way back is handed to the computer, which only takes Save, its undo and Dismiss', async () => {
-  const s = phone({...ONLINE, act: {status: 409, error: 'not here'}, press: {status: 200}});
-  await s.start(); await s.look();
-  await s.phone.press('replied', 'app-1');
-  s.answers = {...s.answers, store: store([job('a', 'From the database')], {moved: false, rev: 'r9'}), lists: {status: 200, ok: true, n: 0}};
-  s.phone.left(); await s.look(); await s.look(); await s.look();
-  assert.deepEqual(s.sent.filter(one => one.path === 'press').length, 1);
+test('a Done the computer does not take comes back as not done', () => {
+  const lists = {jobs: [], applying: [], focus: [step('app-1', 'Reply to Quarry')]};
+  const press = {id: 'press-done-1', what: 'replied', job: 'app-1', at: NOW, sent: true};
+  assert.deepEqual(drawn(lists, [press], NOW).next, [], 'hidden while the computer has not answered');
+  const after = answered([press], {...lists, took: ['press-done-1']}, NOW);   // it took the press and left the step as it was
+  assert.deepEqual([after.presses, drawn(lists, after.presses, NOW).next.map(one => one.title)], [[], ['Reply to Quarry']]);
 });
