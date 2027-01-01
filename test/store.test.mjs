@@ -304,3 +304,28 @@ test('while the account is being moved on our server, the last lists stay and sa
   s.answers = {...ONLINE}; s.now += 61_000; await s.look();
   assert.equal(s.phone.view().asOf, '');
 });
+test('live: Done takes the step off at once, can be undone, waits for a connection and then says what happened', async () => {
+  const step = (app, kind) => ({kind, app, title: `${kind} Quarry`, company: 'Quarry', line: '', due: '', tone: 'bad', button: '', link: '', job: ''});
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1', 'reply'), step('app-2', 'follow_up'), step('app-3', 'prepare')]}, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  const next = () => s.phone.view().lists.next;
+  assert.deepEqual(next().map(one => [one.app, one.done]), [['app-1', 'replied'], ['app-2', 'followed_up'], [undefined, undefined]], 'an interview has no Done');
+  await s.phone.press('replied', 'app-1');
+  assert.deepEqual([next().length, s.phone.view().undoing], [2, 'replied']);
+  await s.phone.undo(); await settle();
+  assert.deepEqual([next().length, s.sent.length], [3, 0], 'taken back before it left');
+  await s.phone.press('followed_up', 'app-2'); await s.phone.press('replied', 'app-1');   // the second press sends the first on its way
+  await settle();
+  assert.equal(next().length, 1);
+  assert.deepEqual([s.sent.map(body => [body.what, body.job]).at(-1), next().length], [['followed_up', 'app-2'], 1]);
+  s.phone.left(); await settle();
+  s.answers = {...s.answers, act: {status: 200, ok: true, rev: 'r2'}}; s.sent.length = 0;
+  await s.look();
+  assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['followed_up', 'app-2'], ['replied', 'app-1']]);
+});
+test('Done is nothing without the live database or a step that names its application', async () => {
+  const s = livePhone({...ONLINE, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look(); s.sent.length = 0;
+  await s.phone.press('replied', 'nobody'); await settle();
+  assert.deepEqual(s.sent, []);
+});
