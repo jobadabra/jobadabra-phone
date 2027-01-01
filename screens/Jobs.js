@@ -1,5 +1,5 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {PanResponder, Pressable, ScrollView, TextInput, View} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
@@ -33,10 +33,10 @@ function Search({query, setQuery}) {
 }
 
 /** A job Always on found while the computer has not seen it: to read, not yet to save or dismiss. */
-function LiveCard({job, open}) {
+function LiveCard({job, open, fresh}) {
   return (
     <Card style={{paddingBottom: 10}}>
-      <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
+      <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View>{fresh ? <Pill text="New" tone="info" /> : null}</View>
       <View style={[styles.row, {gap: 8, marginTop: 8}]}>
         <View style={[styles.row, styles.grow, {gap: 8, flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>
         {job.link ? <Button text="Open posting" onPress={() => open(job.link)} /> : null}
@@ -45,11 +45,14 @@ function LiveCard({job, open}) {
   );
 }
 
-export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, query, setQuery, save, dismiss, openJob, onSub, onPhone}) {
+export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, query, setQuery, save, dismiss, openJob, onSub, onPhone, unseen = [], looked}) {
   const c = useTheme(), tabs = <Tabs only={only} setOnly={setOnly} />;
   const above = <View style={{paddingHorizontal: 16, paddingBottom: 12}}>{tabs}</View>;
   const beside = only ? [] : live?.jobs || [];
   const live_ = found(beside, query), list = found(jobs, query);
+  // Looked at again only when the jobs themselves change: a mark stays for the visit.
+  const there = [...jobs, ...live?.jobs || []].map(job => job.id).join(' ');
+  useEffect(() => { looked?.(); }, [there]);
   return (
     <View style={styles.grow}>
       <Head title="Job matches" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
@@ -59,14 +62,14 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
           {jobs.length || beside.length ? <Search query={query} setQuery={setQuery} /> : null}
           {query.trim() && !list.length && !live_.length && (jobs.length || beside.length) ? <Muted style={{textAlign: 'center', marginTop: 24}}>No job matches that.</Muted> : null}
           {live_.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
-          {live_.map(job => <LiveCard key={job.id} job={job} open={openLink} />)}
+          {live_.map(job => <LiveCard key={job.id} job={job} open={openLink} fresh={unseen.includes(job.id)} />)}
           {live_.length && list.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
           {/* accessible={false}: a pressable reads as one item and hides its buttons from VoiceOver. The words open the job; Dismiss and Save stay their own. */}
           {list.map(job => (
             <Pressable key={job.id} accessible={false} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
               <Card style={{paddingBottom: 10}}>
                 <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>
-                  <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
+                  <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View>{unseen.includes(job.id) ? <Pill text="New" tone="info" /> : null}</View>
                   {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
                   {job.waiting ? <Muted style={{marginTop: 8}}>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}
                   {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
