@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
 import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
-import {countOf, found, logoOf, shown, strong, toggled, focusOf} from '../lib/lists.mjs';
+import {countOf, found, logoOf, shown, strong, toggled, focusOf, placeLine} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -151,4 +151,22 @@ test('Focus draws them in order: Needs you, Up next, Ready to send, new strong m
 test('New matches holds no saved job, as the computer\'s New matches holds the undecided ones only; Saved holds the saved ones', () => {
   const jobs = [{id: 'a'}, {id: 'b'}, {id: 'c'}], ids = only => shown(jobs, {saved: ['b'], dismissed: ['c'], only}).map(job => job.id);
   assert.deepEqual([ids(false), ids(true)], [['a'], ['b']]);
+});
+
+test('a row says a place in one short line: the first of the list and how many more, never counting a city\'s own country', () => {
+  const countries = 'Austria, Croatia, Denmark, Estonia, Finland, France, Germany, Greece, Ireland, Italy, Latvia, Netherlands, Poland, Portugal, Spain, Switzerland';
+  for (const [full, short] of [
+    [`Remote (${countries})`, 'Remote · Austria +15'],
+    [countries, 'Austria +15'],
+    ['Basel, Switzerland', 'Basel, Switzerland'],
+    ['Zürich, CH', 'Zürich, CH'],
+    ['London, UK; Berlin, Germany; Paris, France', 'London +2'],
+    ['Vienna, Austria, Zagreb, Croatia', 'Vienna +1'],
+    ['London, Paris, Berlin', 'London +2'],
+    ['Austin, Texas, United States', 'Austin'],
+    ['City of London, Greater London', 'City of London'],
+    ['Remote (Europe)', 'Remote · Europe'],
+    ['Remote (Zürich, CH)', 'Remote · Zürich, CH'],
+    ['Remote', 'Remote'], ['Geneva', 'Geneva'], ['', ''],
+  ]) assert.equal(placeLine(full), short, full);
 });
