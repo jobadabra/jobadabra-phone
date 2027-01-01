@@ -1,7 +1,7 @@
 // Guard: honesty — without it the phone could draw a list wrongly: an old day as today, a button that opens something else than a web page, or a job under the wrong step (lib/copy.mjs). Every name is made up.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {REFUSED, answered, dayOf, drawn, awayOf, freshLine, listsOf, liveOf, isLive, pressed, recentDay} from '../lib/copy.mjs';
+import {MAX_PRESSES, REFUSED, answered, dayOf, drawn, awayOf, freshLine, listsOf, liveOf, isLive, pressed, recentDay} from '../lib/copy.mjs';
 
 const NOW = new Date(2026, 11, 24, 15, 0).getTime(), at = (day, hour, minute) => new Date(2026, 11, day, hour, minute).toISOString();
 const job = (id, more = {}) => ({id, role: 'Office Assistant', company: 'Practice Co', place: 'Bern', mode: '', fit: null, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false, ...more});
@@ -119,6 +119,9 @@ test('Dismiss after Apply takes it back: both go to the computer, the Dismiss fi
   const apply = {id: '1', what: 'apply', job: 'a', at: NOW}, dismiss = {id: '2', what: 'dismiss', job: 'a', at: NOW};
   assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['dismiss', 'apply']);
   assert.deepEqual(pressed([{...apply, sent: true}], dismiss).map(one => one.what), ['apply', 'dismiss']);
+  // A list already full, the Apply its oldest: room is made before the Dismiss is placed, so the Apply goes and never the Dismiss alone.
+  const full = [apply, ...Array.from({length: MAX_PRESSES - 1}, (_, n) => ({id: `s${n}`, what: 'save', job: `j${n}`, at: NOW}))];
+  assert.deepEqual(pressed(full, dismiss).filter(one => one.job === 'a').map(one => one.what), ['dismiss']);
   const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], shown = drawn(lists({jobs, apply: 1}), [apply, dismiss], NOW);
   assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].refused, shown.steps.filling], [false, '', []]);
 });
