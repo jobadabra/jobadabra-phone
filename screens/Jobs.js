@@ -1,10 +1,11 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
-import {useState} from 'react';
-import {Pressable, ScrollView, View} from 'react-native';
+import {useRef, useState} from 'react';
+import {PanResponder, Pressable, ScrollView, View} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {WAITING} from '../lib/copy.mjs';
+import {fromEdge, goesBack} from '../lib/swipe.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
@@ -56,6 +57,7 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
                 <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>
                   <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
                   {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
+                  {job.waiting ? <Muted style={{marginTop: 8}}>{WAITING}</Muted> : null}
                   {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
                 </View>
                 <View style={[styles.row, {gap: 8, marginTop: 8}]}>
@@ -77,8 +79,12 @@ const List = ({title, icon, tone, lines}) => { const c = useTheme(); return line
 /** One job. `decide`: false for a job already applied to, whose Save and Dismiss would mean nothing. */
 export function Job({job, from, back, saved, kept, save, dismiss, apply, openPosting, decide}) {
   const c = useTheme(), [asking, setAsking] = useState(false);
+  // A swipe from the left edge goes back, as everywhere on an iPhone. It is taken before the scroll view, and only when it is clearly sideways.
+  const out = useRef(back);
+  out.current = back;
+  const swipe = useRef(PanResponder.create({onMoveShouldSetPanResponderCapture: (_, move) => fromEdge(move), onPanResponderTerminationRequest: () => false, onPanResponderRelease: (_, move) => { if (goesBack(move)) out.current(); }})).current;
   return (
-    <View style={styles.grow}>
+    <View style={styles.grow} onAccessibilityEscape={back} {...swipe.panHandlers}>
       <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={[styles.row, {gap: 2, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14}]}><Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={{fontSize: 16, fontWeight: '600', color: c.signal}}>{from}</T></Pressable>
       <ScrollView style={styles.grow} contentContainerStyle={styles.list}>
         <View style={styles.row}>{job.fit ? <Ring fit={job.fit} size={64} /> : null}<View style={styles.grow}><T style={{fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4}} accessibilityRole="header">{job.title}</T><Muted style={{fontSize: 16, lineHeight: 22}}>{job.company}</Muted></View></View>{kept ? <Muted>{KEPT[kept]}</Muted> : null}

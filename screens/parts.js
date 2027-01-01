@@ -76,6 +76,10 @@ export function Offline() {
   const c = useTheme();
   return <Card tone="warn" style={styles.offline}><Icon name="globe" color={c.warn} /><View style={styles.grow}><T style={styles.strong}>Can’t reach Jobadabra</T><Muted>Your internet or our server is not answering. It connects again by itself.</Muted></View></Card>;
 }
+/** What came from the computer is old (lib/copy.mjs awayOf). */
+export function Away({away, style}) {
+  return <Card tone="warn" style={style}><T style={styles.strong}>{away.title}</T><Muted>{away.text}</Muted></Card>;
+}
 export function Empty({icon, title, text}) {
   const c = useTheme();
   return (

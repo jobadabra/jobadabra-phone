@@ -1,17 +1,19 @@
 // Focus: what needs the person today, one next step each, then the new strong matches.
 import {Pressable, ScrollView, View} from 'react-native';
-import {Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
+import {Away, Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
+import {WAITING} from '../lib/copy.mjs';
 
-export function Focus({live, made, state, fresh, next, matches, does, openJob, onSub, onPhone}) {
+export function Focus({live, made, away, state, fresh, next, matches, does, openJob, onSub, onPhone}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [], none = !next.length && !matches.length && !mail.length;
   return (
     <View style={styles.grow}>
       <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
-      {state === 'loading' ? <Loading /> : none ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
+      {state === 'loading' ? <Loading /> : none && !off && !away ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
+          {away ? <Away away={away} /> : null}
           {mail.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
           {mail.map(one => (
             <Card key={one.id} tone={one.tone}><Name>{one.title}</Name>{one.who ? <Muted>{one.who}</Muted> : null}{one.line ? <T style={{marginTop: 6}}>{one.line}</T> : null}</Card>
@@ -30,7 +32,7 @@ export function Focus({live, made, state, fresh, next, matches, does, openJob, o
           {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={styles.h2} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
           {matches.length ? <Card style={{paddingVertical: 0}}>{matches.map((job, n) => (
             <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => [styles.row, {paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>
-              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted></View><Icon name="chevron" color={c.muted} size={18} />
+              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />
             </Pressable>))}</Card> : null}
         </ScrollView>
       )}

@@ -1,7 +1,7 @@
 // Applying: the desktop's four steps. Nothing here sends: "Open filled form" opens the form page, where Send is the person's own press.
 import {Pressable, ScrollView, View} from 'react-native';
 import {countOf} from '../lib/lists.mjs';
-import {Button, Card, Count, Empty, Head, Loading, Logo, Muted, Name, Offline, T, styles} from './parts';
+import {Away, Button, Card, Count, Empty, Head, Loading, Logo, Muted, Name, Offline, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 
@@ -28,7 +28,7 @@ export function Applying({away, state, fresh, steps, step, setStep, openForm, op
             </Pressable>);
         })}
       </View>
-      {away ? <Card tone="warn" style={{marginHorizontal: 16, marginBottom: 12}}><T style={styles.strong}>{away.title}</T><Muted>{away.text}</Muted></Card> : null}
+      {away ? <Away away={away} style={{marginHorizontal: 16, marginBottom: 12}} /> : null}
       {state === 'loading' ? <Loading height={112} /> : !countOf(groups) && !off ? <Empty icon={now.icon} title={now.none[0]} text={now.none[1]} /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
