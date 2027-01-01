@@ -115,9 +115,10 @@ test('a refusal is said, and Apply comes back only where the person can put it r
   const old = drawn(lists({jobs, apply: 1}), [press], NOW + 4 * 86400_000).jobs[0];
   assert.deepEqual([old.refused, old.canApply, old.waiting], [REFUSED.old, true, false]);
 });
-test('Dismiss after Apply takes it back, and both go to the computer in order', () => {
+test('Dismiss after Apply takes it back: both go to the computer, the Dismiss first while the Apply has not left', () => {
   const apply = {id: '1', what: 'apply', job: 'a', at: NOW}, dismiss = {id: '2', what: 'dismiss', job: 'a', at: NOW};
-  assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['apply', 'dismiss']);
+  assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['dismiss', 'apply']);
+  assert.deepEqual(pressed([{...apply, sent: true}], dismiss).map(one => one.what), ['apply', 'dismiss']);
   const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], shown = drawn(lists({jobs, apply: 1}), [apply, dismiss], NOW);
   assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].refused, shown.steps.filling], [false, '', []]);
 });
