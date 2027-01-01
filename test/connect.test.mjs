@@ -383,3 +383,10 @@ test('back in front while the store has a server error: it is asked again and th
   await p.tick(); await settle();
   assert.deepEqual([p.view().screen, p.view().lists], ['stopped', null]);
 });
+test('a miss counted on one connection is gone with it', async () => {
+  const w = world(), p = await phone(w);
+  await connected(w, p); w.down = true;
+  assert.equal(await p.tick(), 1500);
+  await p.disconnect();
+  assert.equal(await p.tick(), 20_000);
+});

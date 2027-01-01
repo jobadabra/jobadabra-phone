@@ -25,7 +25,7 @@ test('applications stand under the step and the section the computer gave them; 
   assert.deepEqual(steps.needs.map(group => [group.title, group.rows.map(row => row.id)]), [['1 job needs just one step from you', ['1']], ['Answer questions', ['2']], ['Check or restart', ['3']]]);
   assert.deepEqual([steps.needs[0].rows[0].lines, steps.ready[0].rows[0].lines, steps.sent[0].rows[0].lines], [['Practice Co · Bern · 80 match', 'Finish this on your computer'], ['Practice Co · Bern · 80 match', 'Finish this on your computer'], ['Practice Co · Yesterday']]);
   assert.deepEqual([steps.filling[0].rows[0].mark, steps.ready[0].rows[0].mark], [['pulse', 'Filling the form', 'info'], undefined]);
-  assert.ok([...steps.needs, ...steps.ready].every(group => group.rows.every(row => !row.flat && !row.held)), 'every row opens a page');
+  assert.deepEqual(steps.needs[0].rows.map(row => [row.title, row.company, row.place, row.fit, !!row.held]), [['Office Assistant', 'Practice Co', 'Bern', 80, false]], 'what the row\'s own page shows');
 });
 test('the last press about a job counts; the computer\'s answer, or 14 days, ends it', () => {
   const one = (id, what, more = {}) => ({id, what, job: 'a', at: NOW, ...more}), all = lists({jobs: [job('a', {saved: true})]});
@@ -80,4 +80,12 @@ test('found jobs come best first, and none under the digest minimum; all under i
   assert.deepEqual(liveOf(live, {jobs: []}, at).jobs.map(one => one.id), ['live best', 'live ok', 'live unscored']);
   assert.deepEqual(liveOf(live, {jobs: [], atLeast: 70}, at).jobs.map(one => one.id), ['live best', 'live unscored']);
   assert.equal(liveOf({...live, jobs: [job('weak', 15)]}, {jobs: []}, at), null);
+});
+test('of two jobs with one title and company, the place says which; where it does not, neither is opened', () => {
+  const job = (id, place) => ({id, role: 'Office Assistant', company: 'Practice Co', place});
+  const opened = jobs => drawn(lists({jobs, applying: [app('1')]}), [], NOW).steps.needs[0].rows[0].job;
+  assert.equal(opened([job('zurich', 'Zurich'), job('bern', 'Bern')]), 'bern');
+  assert.equal(opened([job('one', 'Bern'), job('two', 'Bern')]), undefined);
+  assert.equal(opened([job('one', 'Zurich'), job('two', 'Geneva')]), undefined);
+  assert.equal(opened([job('only', 'Zurich')]), 'only');
 });

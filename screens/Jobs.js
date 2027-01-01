@@ -70,7 +70,7 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
 }
 
 const List = ({title, icon, tone, lines}) => { const c = useTheme(); return lines.length ? (
-  <Card><T style={styles.h3} accessibilityRole="header">{title}</T><View style={{gap: 8, marginTop: 8}}>{lines.map(line => <View key={line} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><Icon name={icon} color={c[tone]} size={18} style={{marginTop: 1}} /><T style={styles.grow}>{line}</T></View>)}</View></Card>) : null; };
+  <Card><T style={styles.h3} accessibilityRole="header">{title}</T><View style={{gap: 8, marginTop: 8}}>{lines.map((line, n) => <View key={`${n} ${line}`} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><Icon name={icon} color={c[tone]} size={18} style={{marginTop: 1}} /><T style={styles.grow}>{line}</T></View>)}</View></Card>) : null; };
 
 /** One job. `decide`: false for a job already applied to, whose Save and Dismiss would mean nothing. */
 export function Job({job, from, back, saved, kept, save, dismiss, openPosting, decide}) {
@@ -82,7 +82,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, openPosting, d
         <View style={styles.row}>{job.fit ? <Ring fit={job.fit} size={64} /> : null}<View style={styles.grow}><T style={{fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4}} accessibilityRole="header">{job.title}</T><Muted style={{fontSize: 16, lineHeight: 22}}>{job.company}</Muted></View></View>{kept ? <Muted>{KEPT[kept]}</Muted> : null}
         <View style={[styles.row, {flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}{job.posted ? <Fact icon="clock" text={`Posted ${job.posted}`} /> : null}</View>
         {job.facts?.length ? <Card style={{gap: 8}}>{job.facts.map(([label, value]) => <View key={label} style={[styles.row, {alignItems: 'flex-start'}]}><Muted style={{width: 108}}>{label}</Muted><T style={styles.grow}>{value}</T></View>)}</Card> : null}
-        {job.does?.length ? <Card><T style={styles.h3} accessibilityRole="header">What the role involves</T><View style={{gap: 6, marginTop: 8}}>{job.does.map(line => <T key={line} style={{color: c.ink2}}>{line}</T>)}</View></Card> : null}
+        {job.does?.length ? <Card><T style={styles.h3} accessibilityRole="header">What the role involves</T><View style={{gap: 6, marginTop: 8}}>{job.does.map((line, n) => <T key={`${n} ${line}`} style={{color: c.ink2}}>{line}</T>)}</View></Card> : null}
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
         {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{lineHeight: 22, color: c.ink2, marginTop: 6}}>{job.about}</T></Card> : null}
       </ScrollView>
