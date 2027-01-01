@@ -97,3 +97,8 @@ test('the job list has a search field over both of its sources, and says so when
   assert.match(jobs, /No job matches that\./);
   assert.match(jobs, /keyboardShouldPersistTaps="handled"/, 'a job opens with one press while the keyboard is up');
 });
+test('opening a job puts the keyboard away: the list with the search field stays underneath', () => {
+  const home = read('screens/Home.js');
+  assert.match(home, /const openJob = job => \{ Keyboard\.dismiss\(\); setOpen\(job\); \};/);
+  assert.ok(!/openJob: setOpen|setOpen\(jobs\.find|setOpen\(item\.job\)/.test(home), 'every way into a job goes through it');
+});
