@@ -503,3 +503,29 @@ test('an Apply does not go where the Dismiss that takes it back was rejected', a
   reject = 1; await p.tick();
   assert.equal(one.presses?.size || 0, 0);
 });
+/** A connected phone whose next press to our site hangs until `release()`. */
+const hanging = async flushMs => {
+  const w = world(), keys = phoneKeys(), c = createConnection({keys, call: w.call, flushMs});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made(), 5); await p.tick();
+  let release; const stuck = new Promise(resolve => { release = resolve; });
+  let first = true; w.hook = (method, path) => { if (path !== 'press' || !first) return undefined; first = false; return stuck; };
+  await p.press('save', 'a'); await settle();
+  return {w, p, one, release};
+};
+test('a send left hanging on the old connection does not hold back a press on the new one', async () => {
+  const {w, p, release} = await hanging(10);
+  await p.disconnect();
+  const two = await connected(w, p); w.copy(made(), 5); await p.tick();
+  await p.press('save', 'b'); await settle();
+  release(); await settle(); await settle();
+  assert.equal(two.presses?.size, 1, 'sent as soon as the old one let go, not at the next look');
+});
+test('Disconnect does not remove a connection that replaced the one it was pressed for', async () => {
+  const {w, p, release} = await hanging(40);
+  p.take(w.computer()); await settle(); if (p.view().screen === 'replace') await p.ask(); w.hello(); await p.tick(); w.allow();
+  const replacing = p.tick(); await settle();   // the new one is being taken on, waiting for the old press
+  await Promise.all([replacing, p.disconnect()]);
+  assert.equal(p.view().screen, 'connected');
+  release(); await settle();
+});
