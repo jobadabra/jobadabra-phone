@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {createConnection} from '../lib/connection.mjs';
-import {ageLine, awayOf, freshLine} from '../lib/copy.mjs';
-import {createStore} from '../lib/store.mjs';
+import {ageLine, awayOf, drawn, freshLine, pickOf} from '../lib/copy.mjs';
+import {createStore, listOf} from '../lib/store.mjs';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 const MADE = '2026-12-31T08:00:00.000Z', NOW = Date.parse(MADE) + 5 * 60_000;
@@ -161,20 +161,42 @@ test('a connected phone shows the store\'s lists', async () => {
   assert.deepEqual([shownIds(newer), newer.view().stored, newer.view().made, newer.view().got], [['server'], true, MADE, new Date(NOW).toISOString()]);
 });
 const row = (id, step) => ({list: 'applying', id, order: 0, role: `Role ${id}`, company: 'Example Robotics', place: '', fit: null, step, section: '', mark: '', sent: step === 'sent' ? '2026-12-31' : '', form: ''});
-test('a copy made seconds after the last push, then the computer off for two days: the store is shown', async () => {
-  const c = await phone('2026-12-31T08:00:05.000Z', full([job('server', 0), row('x', 'sent')]), NOW + 2 * 86400_000);
-  assert.deepEqual([shownIds(c), c.view().stored, c.view().lists.steps.sent[0].rows.map(one => one.id)], [['server'], true, ['x']]);
+test('lists are never replaced by older ones: a copy newer than the server\'s, by a second, stays; equal or newer from the server wins', async () => {
+  for (const [copied, stored] of [['2026-12-31T08:00:01.000Z', false], ['2026-12-31T08:00:00.000Z', true], ['2026-12-31T07:59:59.000Z', true]]) {
+    const c = await phone(copied, full([job('server', 0), row('x', 'sent')]), NOW + 2 * 86400_000);
+    assert.deepEqual([c.view().stored, shownIds(c), c.view().lists.steps.sent[0].rows.map(one => one.id)], [stored, [stored ? 'server' : 'computer'], ['x']], copied);
+  }
+});
+test('a copy dated in the future is not newer, so a wrong clock cannot keep the phone on it; a minute ahead still counts', async () => {
+  for (const [copied, stored] of [['2026-12-31T09:00:00.000Z', true], ['2026-12-31T08:06:00.000Z', false]]) {
+    const c = await phone(copied, full([job('server', 0)]));   // the phone's clock reads 08:05
+    assert.equal(c.view().stored, stored, copied);
+  }
 });
 test('pushes to the store failed for hours while the copy went on: the copy is shown, with what the server knows was sent', async () => {
   const c = await phone('2026-12-31T13:00:00.000Z', full([job('server', 0), row('a', 'sent'), row('b', 'needs')]), Date.parse('2026-12-31T13:05:00.000Z'), [row('a', 'ready'), row('c', 'ready')]);
   const {steps} = c.view().lists, of = step => step.flatMap(group => group.rows.map(one => one.id));
   assert.deepEqual([shownIds(c), c.view().stored, of(steps.ready), of(steps.sent), of(steps.needs)], [['computer'], false, ['c'], ['a'], []]);
 });
-test('half an hour is not yet clearly newer', async () => {
-  for (const [copied, stored] of [['2026-12-31T08:30:00.000Z', true], ['2026-12-31T08:30:01.000Z', false]]) {
-    const c = await phone(copied, full([job('server', 0)]));
-    assert.equal(c.view().stored, stored, copied);
-  }
+test('a copy with no date, or an unreadable one, does not beat the server\'s dated lists', async () => {
+  for (const copied of ['', 'soon', undefined]) assert.equal((await phone(copied, full([job('server', 0)]))).view().stored, true, String(copied));
+});
+test('a Save pressed on this phone stays shown while the copy is on the screen', async () => {
+  const c = await phone('2026-12-31T08:00:01.000Z', full([job('server', 0)]));
+  await c.press('save', 'computer');
+  assert.deepEqual([c.view().stored, c.view().lists.saved], [false, ['computer']]);
+});
+test('a moved account shows the server\'s lists, however new a copy is', async () => {
+  const c = await phone('2026-12-31T08:04:00.000Z', full([job('server', 0)], {moved: true}));
+  await c.tick(); await settle();
+  assert.deepEqual(shownIds(c), ['server']);
+});
+test('a change of source with the same jobs draws the same rows in the same order, so nothing jumps', () => {
+  const jobs = [job('a', 0), job('b', 1, {saved: true})], held = {made: MADE, got: MADE, focus: [], applying: [], jobs: listOf(jobs, 'jobs')};
+  const copy = {made: '2026-12-31T08:00:01.000Z', focus: [], applying: [], jobs: listOf(jobs, 'jobs')};
+  const rows = one => { const d = drawn(pickOf(copy, one, NOW).shown, [], NOW); return [d.jobs, d.saved]; };
+  assert.deepEqual(rows(held), rows({...held, made: copy.made}));
+  assert.match(readFileSync(new URL('../screens/Home.js', import.meta.url), 'utf8'), /jobs\.find\(job => job\.id === open\.id\) \|\| open/, 'the opened job stays when the other source has not got it');
 });
 test('a store the computer never pushed to leaves its copy on the screen', async () => {
   const c = await phone(MADE, full([job('server', 0)], {made: ''}));
