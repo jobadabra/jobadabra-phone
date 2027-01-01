@@ -171,3 +171,8 @@ test('an Apply whose job is gone from the copy stays until the computer has answ
   assert.equal(answered([{...press, sent: true}], gone, NOW).presses.length, 1, 'our site has it, the computer has not said');
   assert.equal(answered([press], lists({jobs: [], took: ['p1']}), NOW).presses.length, 0, 'the computer took it');
 });
+
+test('an application row shortens several places to the first city, and drops a bare "Answer" but not a line that says what', () => {
+  const rows = drawn(lists({applying: [app('1', {section: 'answer', mark: 'Answer', place: 'Amsterdam, Netherlands; London, United Kingdom; Zurich'}), app('2', {section: 'answer', mark: '2 answers needed', place: 'Bern, Switzerland'})]}), [], NOW).steps.needs[0].rows;
+  assert.deepEqual(rows.map(row => [row.lines[0], row.mark?.[1]]), [['Practice Co · Amsterdam +2 · 80 match', undefined], ['Practice Co · Bern, Switzerland · 80 match', '2 answers needed']]);
+});
