@@ -208,6 +208,20 @@ test('Focus draws the computer\'s board: both tabs with their counts, three sugg
   const item = n => ({id: `s${n}`, kind: 'nudge', title: `Suggestion ${n}`, lines: [], buttons: n ? [] : [{does: 'mac', text: 'Add details'}]});
   const board = boardOf({yourMove: {total: 0, items: []}, waiting: {total: 3, items: [{...item(9), title: 'Platform Engineer'}]}, suggestions: {total: 15, items: [0, 1, 2, 3].map(item)}});
   const page = draw(element(Home, {...full, lists: {...lists, board}, start: {tab: 'Focus'}}));
-  for (const said of ['Your move (0)', 'Waiting on them (3)', 'Suggestions', '3 of 15', 'Suggestion 2', 'Show all 4', 'Finish this on your computer']) has(page, said);
+  for (const said of ['Your move (0)', 'Waiting on them (3)', 'Suggestions', '3 of 4', 'Platform Engineer', 'Suggestion 2', 'Show all 4', 'Finish this on your computer']) has(page, said);
   assert.ok(!page.join(' ').includes('Suggestion 3') && !page.join(' ').includes('Add details'));
+});
+
+test('with a board and nothing in either tab, Up next says so in the computer\'s words', () => {
+  const {default: Home} = screen('Home');
+  const board = boardOf({yourMove: {total: 0, items: []}, waiting: {total: 0, items: []}, suggestions: {total: 0, items: []}});
+  const page = draw(element(Home, {...full, lists: {...lists, next: [], board}, start: {tab: 'Focus'}})).join(' ');
+  assert.match(page, /Nothing waits for you right now\.|No conversation is waiting on them\./);   // whichever tab an earlier draw pressed last
+});
+
+test('a board with totals and nothing that can be drawn leaves Up next as it was', () => {
+  const {default: Home} = screen('Home');
+  const board = boardOf({yourMove: {total: 2, items: []}, waiting: {total: 1, items: []}, suggestions: {total: 5, items: []}});
+  const next = [{id: 'n', icon: 'chat', tone: 'info', title: 'Reply to Example Robotics', company: '', lines: [], pill: '', button: '', does: ''}];
+  has(draw(element(Home, {...full, lists: {...lists, next, board}, start: {tab: 'Focus'}})), 'Reply to Example Robotics');
 });

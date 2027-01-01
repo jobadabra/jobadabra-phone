@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {boardOf} from '../lib/board.mjs';
-import {drawn, pickOf} from '../lib/copy.mjs';
+import {drawn, pickOf, recorded} from '../lib/copy.mjs';
 
 const item = (id, more) => ({id, kind: 'follow_up', title: 'Platform Engineer', company: 'Example Robotics', due: 'Waiting', tone: 'info', lines: ['You wrote 30 Sept'], buttons: [], ...more});
 const raw = {yourMove: {total: 0, items: []}, waiting: {total: 25, items: [item('w', {app: 'a1', buttons: [{does: 'done', text: 'Done'}, {does: 'link', text: 'Open email', link: 'https://example.com/mail'}, {does: 'dismiss', text: 'Dismiss'}]})]},
@@ -24,9 +25,20 @@ test('no board, or an unreadable one, leaves Focus as before; broken items are l
   assert.deepEqual(boardOf({waiting: {items: [null, {id: 1}, {id: 'a'}]}}).waiting, {items: [], total: 0});
   assert.ok(!('board' in drawn({focus: [], jobs: [], applying: []})));
 });
-test('the copy\'s board is kept beside our server\'s lists from the same send, and not from an earlier one', () => {
+test('the copy\'s board stays beside our server\'s newer lists, with its own time when it is from an earlier send; one from the future does not', () => {
   const at = Date.parse('2027-01-01T12:00:00Z'), held = {made: '2027-01-01T11:00:00Z', focus: [], jobs: [], applying: []};
   const copy = made => ({made, focus: [], jobs: [], applying: [], board: raw});
-  assert.ok(pickOf(copy('2027-01-01T10:59:00Z'), held, at).shown.board);
-  assert.ok(!pickOf(copy('2027-01-01T08:00:00Z'), held, at).shown.board);
+  const of = made => { const {shown} = pickOf(copy(made), held, at); return [!!shown.board, shown.boardMade || '']; };
+  assert.deepEqual([of('2027-01-01T10:59:00Z'), of('2026-12-30T08:00:00Z'), of('2027-01-02T11:00:00Z'), of('soon')], [[true, ''], [true, '2026-12-30T08:00:00Z'], [false, ''], [false, '']]);
+});
+test('a Done on an item only the board has stays said until the computer no longer lists it', () => {
+  const lists = {focus: [], jobs: [], applying: [], board: raw}, press = {what: 'followed_up', job: 'a1', at: 0};
+  assert.deepEqual([recorded(press, lists, 1), recorded(press, {...lists, board: undefined}, 1)], [false, true]);
+});
+test('each kind has the computer\'s icon; a conversation that waits on them is a speech bubble', () => {
+  const board = boardOf({waiting: {items: [item('w')]}, suggestions: {items: [item('a', {kind: 'week'}), item('b', {kind: 'insight'}), item('c', {kind: 'new_kind'}), item('d', {icon: 'mail'}), item('e', {icon: 'unknown', kind: 'pay'})]}});
+  assert.deepEqual([board.waiting.items[0].icon, ...board.suggestions.items.map(one => one.icon)], ['chat', 'chart', 'bulb', 'bulb', 'mail', 'coins']);
+});
+test('two buttons with the same words have their own keys', () => {
+  assert.match(readFileSync(new URL('../screens/Board.js', import.meta.url), 'utf8'), /item\.buttons\.map\(\(button, n\) => <Button key=\{`\$\{n\} \$\{button\.text\}`\}/);
 });

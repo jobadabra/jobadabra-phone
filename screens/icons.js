@@ -2,6 +2,15 @@
 import {Image} from 'react-native';
 
 const FILES = {
+  'bulb': require('../assets/icons/bulb.png'),
+  'chart': require('../assets/icons/chart.png'),
+  'alert': require('../assets/icons/alert.png'),
+  'mail': require('../assets/icons/mail.png'),
+  'user': require('../assets/icons/user.png'),
+  'file': require('../assets/icons/file.png'),
+  'search': require('../assets/icons/search.png'),
+  'sliders': require('../assets/icons/sliders.png'),
+  'coins': require('../assets/icons/coins.png'),
   'target': require('../assets/icons/target.png'),
   'briefcase': require('../assets/icons/briefcase.png'),
   'send': require('../assets/icons/send.png'),

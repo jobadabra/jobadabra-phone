@@ -3,15 +3,16 @@
 import {Pressable, ScrollView, View} from 'react-native';
 import {Group} from './Applying';
 import {Board} from './Board';
+import {holds} from '../lib/board.mjs';
 import {Away, Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {placeLine} from '../lib/lists.mjs';
 
-export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, done, openJob, openRow, openStep, openForm, onSub, onPhone, board, press}) {
+export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, done, openJob, openRow, openStep, openForm, onSub, onPhone, board, boardMade, press}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [];
-  const onBoard = !!board && ['yourMove', 'waiting', 'suggestions'].some(name => board[name].total);
+  const filled = holds(board), onBoard = !!board && (filled || !next.length);
   const none = !next.length && !needs.total && !ready.total && !matches.length && !mail.length;
   const section = (title, step, {groups, total}) => (total ? (
     <View style={{gap: 10}}>
@@ -23,7 +24,7 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
   return (
     <View style={styles.grow}>
       <Head title="Focus" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
-      {state === 'loading' ? <Loading /> : !onBoard && none && !off && !away ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
+      {state === 'loading' ? <Loading /> : !filled && none && !off && !away ? <Empty icon="target" title="Nothing needs you" text="You’re up to date. A good moment to apply to a few more jobs." /> : (
         <ScrollView contentContainerStyle={styles.list}>
           {off ? <Offline /> : null}
           {away ? <Away away={away} /> : null}
@@ -31,8 +32,8 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
           {mail.map(one => (
             <Card key={one.id} tone={one.tone}><Name>{one.title}</Name>{one.who ? <Muted>{one.who}</Muted> : null}{one.line ? <T style={{marginTop: 6}}>{one.line}</T> : null}</Card>
           ))}
-          {mail.length && made && (onBoard || next.length || needs.total || ready.total || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
-          {onBoard ? <Board board={board} off={off} press={press} /> : null}
+          {mail.length && made && (filled || next.length || needs.total || ready.total || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
+          {onBoard ? <Board board={board} made={boardMade} off={off} press={press} /> : null}
           {section('Needs you', 'needs', needs)}
           {!onBoard && next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={[styles.h2, styles.shrink]} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
           {(onBoard ? [] : next).map(item => (
