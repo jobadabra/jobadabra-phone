@@ -98,7 +98,7 @@ test('Apply is offered only by a computer that takes the press, and only for a j
 test('an asked job waits for the computer, in Filling and on its page, until the computer has taken the press', () => {
   const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
   const shown = drawn(lists({jobs, apply: 1}), [press], NOW);
-  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling[0].rows.map(row => [row.job, row.mark[1]]), shown.saved, shown.dismissed], [true, false, [['a', 'Waiting for your computer']], [], []]);
+  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling[0].rows.map(row => [row.job, row.mark[1], row.waiting]), shown.saved, shown.dismissed], [true, false, [['a', 'Waiting for your computer', true]], [], []]);
   assert.equal(answered([press], lists({jobs, took: ['p1']}), NOW).presses.length, 0);
 });
 test('Save or Dismiss pressed after Apply does not take the asking back before it left', () => {
