@@ -140,16 +140,16 @@ test('jobs the server built show also before the computer ever pushed; an empty 
 });
 
 /** A connected phone: its copy made at `copied`, and a store answering `reply`. */
-async function phone(copied, reply, now = NOW, applying = []) {
-  const copy = {version: 1, made: copied, language: 'en', focus: [], jobs: [job('computer', 0, {id: 'computer'})], applying};
-  const w = {reply, down: false, kept: []};
+async function phone(copied, reply, now = NOW, applying = [], jobs = [job('computer', 0, {id: 'computer'})]) {
+  const copy = {version: 1, made: copied, language: 'en', focus: [], jobs, applying};
+  const w = {reply, down: false, kept: [], file: JSON.stringify({n: 1, key: 'k', copy: 'locked'})};
   const call = async (method, path) => {
     if (w.down) return {status: 0};
-    if (path.startsWith('lists')) return {status: 200, n: 1, same: true};
+    if (path.startsWith('lists')) return w.lists || {status: 200, n: 1, same: true};
     if (path.startsWith('store')) return w.reply;
     return {status: 404};
   };
-  const keys = {load: async () => JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1}, next: null, leaving: []}), save: async text => { w.kept.push(text); }, kept: async () => JSON.stringify({n: 1, key: 'k', copy: 'locked'}), openCopy: async () => JSON.stringify(copy), keep: async (name, text) => { w.kept.push(text); }, forget: async () => {}, random: count => new Uint8Array(count), lockPress: async () => new Uint8Array(8)};
+  const keys = {load: async () => JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1}, next: null, leaving: []}), save: async text => { w.kept.push(text); }, kept: async () => w.file, openCopy: async () => JSON.stringify(copy), keep: async (name, text) => { w.file = text; w.kept.push(text); }, forget: async () => {}, random: count => new Uint8Array(count), lockPress: async () => new Uint8Array(8)};
   const c = createConnection({keys, call, now: () => now});
   await c.load(); await c.tick(); await settle();
   return Object.assign(c, {w});
@@ -193,6 +193,34 @@ test('offline, the store\'s lists stay with their age; nothing of the store is w
   assert.ok(!c.w.kept.some(text => text.includes('Example Robotics')));
   c.w.down = false; c.w.reply = {status: 410, error: 'disconnected'}; await c.tick(); await settle();
   assert.deepEqual([c.view().screen, c.view().lists, c.view().made], ['stopped', null, '']);
+});
+const DETAILS = {reason: 'Your daily stack', fits: ['Kubernetes'], check: ['German'], about: 'Run the platform.', salary: 'CHF 120k', does: ['On call']};
+const detailsOf = c => { const [one] = c.view().lists.jobs; return [one.why, one.fits, one.check, one.about, one.does, one.facts]; };
+test('the store\'s job with no details has the ones from the computer\'s copy, by the job\'s id; fit and saved stay the store\'s', async () => {
+  // Why (a real iPhone, 1 January 2027): before the move the computer never sends a job's reason or posting to the account's copy, so the opened job was empty.
+  const c = await phone('2026-12-31T07:00:00.000Z', full([job('a', 0, {fit: 92})]), NOW, [], [job('a', 0, {...DETAILS, fit: 70, saved: true}), job('other', 1, {about: 'Not this one.'})]);
+  assert.deepEqual(detailsOf(c), ['Your daily stack', ['Kubernetes'], ['German'], 'Run the platform.', ['On call'], [['Salary', 'CHF 120k']]]);
+  assert.deepEqual([c.view().stored, c.view().lists.jobs.map(one => [one.id, one.fit]), c.view().lists.saved], [true, [['a', 92]], []]);
+  assert.ok(!c.w.kept.some(text => text.includes('Run the platform.')), 'nothing new is written');
+});
+test('what the store does say is not replaced by the copy\'s', async () => {
+  const c = await phone('2026-12-31T07:00:00.000Z', full([job('a', 0, {reason: 'Newer reason', about: 'Newer posting'})]), NOW, [], [job('a', 0, DETAILS)]);
+  assert.deepEqual(detailsOf(c).slice(0, 4), ['Newer reason', ['Kubernetes'], ['German'], 'Newer posting']);
+});
+test('a copy that is deleted, and a Disconnect, take its details with them', async () => {
+  const deleted = await phone('2026-12-31T07:00:00.000Z', full([job('a', 0)]), NOW, [], [job('a', 0, DETAILS)]);
+  deleted.w.lists = {status: 200, ok: true, n: 0};
+  await deleted.tick(); await settle(); await deleted.tick(); await settle();
+  assert.deepEqual(detailsOf(deleted), ['', [], [], '', [], []]);
+  const ended = await phone('2026-12-31T07:00:00.000Z', full([job('a', 0)]), NOW, [], [job('a', 0, DETAILS)]);
+  ended.w.lists = {status: 410, error: 'disconnected'};
+  await ended.tick(); await settle();
+  assert.equal(ended.view().lists, null);
+});
+test('the store may hold 130 jobs: up to 100 saved and at least 30 not yet decided on', async () => {
+  const s = server(full(Array.from({length: 140}, (_, n) => job(`j${n}`, n))));
+  await s.store.see('t');
+  assert.equal(s.store.lists().jobs.length, 130);
 });
 test('how long ago, and lists over a day old are said to be old even with Always on off', () => {
   const at = minutes => freshLine(MADE, Date.parse(MADE) + minutes * 60_000);
