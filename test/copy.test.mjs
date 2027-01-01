@@ -112,6 +112,7 @@ test('a refusal is said, and Apply comes back only where the person can put it r
   const after = no => { const left = answered([press], lists({jobs, took: ['p1'], refused: {p1: no}}), NOW).presses; return drawn(lists({jobs, apply: 1}), left, NOW).jobs[0]; };
   assert.deepEqual([after('sent').refused, after('sent').canApply, after('sent').waiting], ['You already applied to this job.', false, false]);
   assert.deepEqual([after('setup').canApply, after('unheard of').refused], [true, REFUSED.other]);
+  assert.deepEqual([after('cancelled').refused, after('cancelled').canApply], ['You cancelled this on your computer.', true]);
   const old = drawn(lists({jobs, apply: 1}), [press], NOW + 4 * 86400_000).jobs[0];
   assert.deepEqual([old.refused, old.canApply, old.waiting], [REFUSED.old, true, false]);
 });
