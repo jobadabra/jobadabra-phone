@@ -17,10 +17,11 @@ const tall = {minHeight: 50};
 const Act = ({text, onPress, main}) => <Button text={text} onPress={onPress} kind={main ? 'solid' : 'plain'} style={tall} />;
 
 /** One message in the middle of the screen: a mark, what is so, and what to press. `busy`: the mark is a spinner while the app waits. */
-function Message({icon, title, text, note, busy, children}) {
+function Message({icon, title, text, note, busy, back, children}) {
   const c = useTheme();
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: c.bg}}>
+      {back ? <Back onPress={back} /> : null}
       <ScrollView contentContainerStyle={{flexGrow: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 24}}>
         {icon || busy ? <View style={[styles.tile, {backgroundColor: c.surface, borderColor: c.line, marginBottom: 18}]}>{busy ? <ActivityIndicator color={c.signalSolid} /> : <Icon name={icon} color={c.muted} size={27} />}</View>
           : <Image source={require('../assets/icon.png')} style={{width: 60, height: 60, borderRadius: 14, marginBottom: 18}} accessibilityIgnoresInvertColors />}
@@ -32,15 +33,21 @@ function Message({icon, title, text, note, busy, children}) {
     </SafeAreaView>
   );
 }
+function Back({onPress}) {
+  const c = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={{flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 16, alignSelf: 'flex-start'}}>
+      <Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={[styles.strong, {color: c.signal}]}>Back</T>
+    </Pressable>
+  );
+}
 function Steps({back, scan}) {
   const c = useTheme();
   const step = (title, text) => <Card key={title}><T style={styles.h3}>{title}</T><Muted style={{fontSize: 15, lineHeight: 22, marginTop: 4}}>{text}</Muted></Card>;
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
       <SafeAreaView edges={['top']} style={styles.grow}>
-      <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={{flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 16, alignSelf: 'flex-start'}}>
-        <Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={[styles.strong, {color: c.signal}]}>Back</T>
-      </Pressable>
+      <Back onPress={back} />
       <ScrollView contentContainerStyle={styles.list}>
         <T accessibilityRole="header" style={{fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4}}>Connect to your computer</T>
         {step('1. On your computer', 'Open Jobadabra, then Settings, Connections, Connect a phone. No code there? Update Jobadabra on your computer first.')}
@@ -123,7 +130,7 @@ export default function Connect({openForm, onLink, start}) {
     <Message icon="key" title="Disconnect this phone?" text="Your lists and their key are deleted from this phone now. To see them here again, connect it again.">
       <Act text="Disconnect" main onPress={() => { setPage(''); at.disconnect(); }} /><Act text="Keep it connected" onPress={() => setPage('')} /></Message>);
   if (page === 'phone' && view.screen === 'connected') return (
-    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Back" main onPress={() => setPage('')} /><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
+    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')} back={() => setPage('')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
   const again = <Act text="How to connect" main onPress={connect} />, close = <Act text="Close" onPress={leave} />;
   const SCREENS = {
     loading: () => <Message title="Jobadabra" text="Opening…" busy />,

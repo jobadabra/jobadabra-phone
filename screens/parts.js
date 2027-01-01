@@ -15,7 +15,7 @@ export function Head({title, sub, busy, onSub, onPhone}) {
     <View style={[styles.head, onPhone && {paddingRight: 76}]}>
       <T style={styles.h1} accessibilityRole="header">{title}</T>
       <Pressable disabled={!onSub} onPress={onSub} hitSlop={10} style={styles.sub}>{busy ? <ActivityIndicator size="small" color={c.signalSolid} /> : null}<Muted>{sub}</Muted></Pressable>
-      {onPhone ? <View style={styles.phone}><IconButton icon="key" label="This phone’s connection" onPress={onPhone} /></View> : null}
+      {onPhone ? <View style={styles.phone}><IconButton icon="phone" label="This phone’s connection" onPress={onPhone} /></View> : null}
     </View>
   );
 }
