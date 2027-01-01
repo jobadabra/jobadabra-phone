@@ -378,7 +378,7 @@ test('live: an interview is cancelled as on the Mac, taking only its own row; an
   const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [step('app-1', 'offer'), step('app-2', 'reply'), step('app-2', 'prepare')]}, act: {status: 0}});
   await s.phone.load(); await s.look();
   const next = () => s.phone.view().lists.next, rows = () => next().map(one => one.title);
-  assert.deepEqual(next().map(one => [one.ways?.map(way => way.label), one.posting]), [[[], 'https://jobs.example/1'], [undefined, undefined], [['Dismiss interview'], 'https://jobs.example/1']]);
+  assert.deepEqual(next().map(one => [one.ways?.map(way => way.label), one.posting]), [[[], 'https://jobs.example/1'], [[], 'https://jobs.example/1'], [['Dismiss interview'], 'https://jobs.example/1']]);
   assert.match(next()[2].ways[0].ask, /^Dismiss the interview with Quarry\?\n\n.*logged as cancelled\. The job itself stays as it is\.$/);
   await s.phone.press('withdraw', 'app-1'); await s.phone.press('interview_cancelled', 'app-1'); await settle();
   assert.deepEqual([rows().length, s.sent.length], [3, 0], 'a row without that way out takes no such press');
@@ -391,6 +391,32 @@ test('live: an interview is cancelled as on the Mac, taking only its own row; an
   s.answers = {...s.answers, act: {status: 200, ok: true, rev: 'r2'}}; s.sent.length = 0;
   await s.look();
   assert.deepEqual(s.sent.map(body => [body.what, body.job]), [['interview_cancelled', 'app-2'], ['replied', 'app-2']], 'a Done after it does not swallow the cancel');
+});
+test('live: the Suggestions rows have the Mac\'s buttons, and each press is written by the application\'s id', async () => {
+  const step = (app, kind, more = {}) => ({kind, app, title: `${kind} Quarry`, company: 'Quarry', line: '', due: '', tone: 'warn', button: '', link: '', job: '', applied: true, ...more});
+  const items = [step('app-1', 'reply', {applied: false}), step('app-2', 'happened'), step('app-3', 'details'), step('app-4', 'feedback', {link: 'https://mail.google.com/m'}), step('app-5', 'feedback_wait'), step('app-6', 'follow_up'), step('app-7', 'kind_of_next_year')];
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items}, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look();
+  const lists = () => s.phone.view().lists, by = name => lists()[name].map(one => [one.kind, ...(one.acts || []).map(act => act.text), ...(one.ways || []).map(way => way.label)]);
+  assert.deepEqual(by('next'), [['reply', 'Dismiss'], ['follow_up', 'I’m out: withdraw'], ['kind_of_next_year']], 'an unknown kind is drawn, with no press of its own');
+  assert.deepEqual(by('suggestions'), [['happened', 'Yes, it happened', 'No', 'I’m out: withdraw'], ['details', 'Skip', 'I’m out: withdraw'], ['feedback', 'Ask for feedback', 'Dismiss'], ['feedback_wait', 'Dismiss']]);
+  assert.deepEqual([lists().suggestions[2].mail, lists().suggestions[2].button], ['https://mail.google.com/m', '']);
+  s.sent.length = 0;
+  await s.phone.press('dismiss', 'app-1'); await s.phone.press('interview_held', 'app-2', 'Met the team'); await s.phone.press('details_skipped', 'app-3'); await s.phone.press('feedback_request', 'app-4');
+  await s.phone.press('feedback_skip', 'app-5'); await s.phone.press('withdraw', 'app-6'); s.phone.left(); await settle(); await s.look(); await s.look();
+  // One that can be undone leaves once its Undo is over, so the order is not the order pressed.
+  assert.deepEqual(s.sent.map(body => [body.job, body.what, body.notes]).sort(), [['app-1', 'dismiss', undefined], ['app-2', 'interview_held', 'Met the team'], ['app-3', 'details_skipped', undefined],
+    ['app-4', 'feedback_request', undefined], ['app-5', 'feedback_skip', undefined], ['app-6', 'withdraw', undefined]]);
+});
+test('live: "Cancelled" after "No" can be undone as a Dismiss can: the row is back and nothing was sent', async () => {
+  const item = {kind: 'happened', app: 'app-2', title: 'Interview with Quarry', company: 'Quarry', line: '', due: '', tone: 'warn', button: '', link: '', job: '', applied: true};
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [item]}, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look();
+  s.sent.length = 0;
+  await s.phone.press('interview_cancelled', 'app-2'); await settle();
+  assert.deepEqual([s.phone.view().lists.suggestions.length, s.phone.view().undoing, s.sent.length], [0, 'interview_cancelled', 0], 'gone from the screen, not yet sent');
+  await s.phone.undo(); await settle();
+  assert.deepEqual([s.phone.view().lists.suggestions.map(one => one.title), s.sent.length], [['Interview with Quarry'], 0]);
 });
 test('Done is nothing without the live database or a step that names its application', async () => {
   const s = livePhone({...ONLINE, act: {status: 200, ok: true, rev: 'r2'}});
@@ -425,4 +451,9 @@ test('live: a sent Done stays off its step until Focus answers', async () => {
   await s.phone.press('replied', 'app-1'); s.phone.left(); await settle();
   s.answers = {...s.answers, '/api/store/focus': {status: 500}}; s.now += 61_000; await s.look();
   assert.deepEqual(s.phone.view().lists.next, []);
+});
+
+test('a Done stays off the board after a later press on the same job', () => {
+  const lists = {applying: [], jobs: [], focus: [], board: {yourMove: {total: 1, items: [{id: 'a', app: 'app-1', title: 'Reply to Quarry', kind: 'reply'}]}, waiting: {items: []}, suggestions: {items: []}}};
+  assert.deepEqual(drawn(lists, [{id: '1', what: 'replied', job: 'app-1', at: 1, sent: true}, {id: '2', what: 'interview_cancelled', job: 'app-1', at: 2}], 3).board.yourMove.items, []);
 });

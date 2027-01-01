@@ -28,6 +28,7 @@ function Undo({said, onPress}) {
   );
 }
 
+const SAID = {withdraw: 'Withdrawn.', details_skipped: 'Skipped.'};   // what the Undo bar says; the rest are a Dismiss
 /**
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses. `undo`: the Dismiss that can still be taken back, with `onUndo()`.
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
@@ -35,7 +36,7 @@ function Undo({said, onPress}) {
 export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
-  const {board, boardMade, next, jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
+  const {board, boardMade, next, suggestions = [], jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
   const web = link => Linking.openURL(link).catch(() => {});
   // The list with the search field stays mounted under the job, so its keyboard would stay over the job too.
   const openJob = job => { Keyboard.dismiss(); setOpen(job); };
@@ -50,7 +51,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
     return job ? openJob(job) : web(button.link);
   };
   const screens = {
-    Focus: () => <Focus {...common} board={board} boardMade={boardMade} press={press} done={done} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
+    Focus: () => <Focus {...common} board={board} boardMade={boardMade} press={press} done={done} next={next} suggestions={suggestions} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, query, setQuery, save}} unseen={unseen} looked={looked} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={openRow} />,
   };
@@ -60,7 +61,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
         {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
-        {undo && !open ? <Undo key={undo} said={DONE.includes(undoing) ? 'Done.' : 'Dismissed.'} onPress={onUndo} /> : null}
+        {undo && !open ? <Undo key={undo} said={DONE.includes(undoing) ? 'Done.' : SAID[undoing] || 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
         {open ? null : <View style={{flexDirection: 'row', paddingHorizontal: 16}}>
