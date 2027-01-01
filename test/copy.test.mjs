@@ -89,3 +89,20 @@ test('of two jobs with one title and company, the place says which; where it doe
   assert.equal(opened([job('one', 'Zurich'), job('two', 'Geneva')]), undefined);
   assert.equal(opened([job('only', 'Zurich')]), 'only');
 });
+
+test('Apply is offered only by a computer that takes the press, and only for a job it does not work on yet', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}, {id: 'b', role: 'Office Assistant', company: 'Practice Co', place: 'Bern'}];
+  assert.deepEqual(drawn(lists({jobs}), [], NOW).jobs.map(job => job.canApply), [false, false]);
+  assert.deepEqual(drawn(lists({jobs, apply: 1, applying: [app('1')]}), [], NOW).jobs.map(job => job.canApply), [true, false]);
+});
+test('an asked job waits for the computer, in Filling and on its page, until the computer has taken the press', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const shown = drawn(lists({jobs, apply: 1}), [press], NOW);
+  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling[0].rows.map(row => [row.job, row.mark[1]]), shown.saved, shown.dismissed], [true, false, [['a', 'Waiting for your computer']], [], []]);
+  assert.equal(answered([press], lists({jobs, took: ['p1']}), NOW).presses.length, 0);
+});
+test('Save or Dismiss pressed after Apply does not take the asking back before it left', () => {
+  const apply = {id: '1', what: 'apply', job: 'a'}, save = {id: '2', what: 'save', job: 'a'};
+  assert.deepEqual(pressed([apply], save).map(one => one.what), ['apply', 'save']);
+  assert.deepEqual(pressed([save], {id: '3', what: 'unsave', job: 'a'}).map(one => one.what), ['unsave']);
+});

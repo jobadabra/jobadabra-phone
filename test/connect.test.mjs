@@ -390,3 +390,12 @@ test('a miss counted on one connection is gone with it', async () => {
   await p.disconnect();
   assert.equal(await p.tick(), 20_000);
 });
+test('Apply goes to the computer once, and only to one that takes it', async () => {
+  const w = world(), p = await phone(w); await connected(w, p);
+  const presses = () => JSON.parse(p.keys.held.get('known')).now.presses || [];
+  w.copy(made(), 5); await p.tick(); await p.press('apply', 'a');
+  assert.equal(presses().length, 0);
+  w.copy(made({apply: 1}), 6); await p.tick(); await p.press('apply', 'a'); await p.press('apply', 'a');
+  assert.deepEqual(presses().map(one => [one.what, one.job]), [['apply', 'a']]);
+  assert.equal(p.view().lists.jobs.find(job => job.id === 'a').waiting, true);
+});

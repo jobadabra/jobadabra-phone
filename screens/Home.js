@@ -19,7 +19,7 @@ const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses.
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, openForm, onSub, onPhone, under = false, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false);
   const {next, jobs, steps, saved, dismissed, kept = {}} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
@@ -34,7 +34,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
       <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
-        {open ? <Job job={open} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : screens[tab]()}
+        {open ? <Job job={jobs.find(job => job.id === open.id) || open} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : screens[tab]()}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
         {open ? null : <View style={{flexDirection: 'row', paddingHorizontal: 16}}>
