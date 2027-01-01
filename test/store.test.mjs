@@ -178,6 +178,9 @@ test('pushes to the store failed for hours while the copy went on: the copy is s
   const {steps} = c.view().lists, of = step => step.flatMap(group => group.rows.map(one => one.id));
   assert.deepEqual([shownIds(c), c.view().stored, of(steps.ready), of(steps.sent), of(steps.needs)], [['computer'], false, ['c'], ['a'], []]);
 });
+test('a copy with no date, or an unreadable one, does not beat the server\'s dated lists', async () => {
+  for (const copied of ['', 'soon', undefined]) assert.equal((await phone(copied, full([job('server', 0)]))).view().stored, true, String(copied));
+});
 test('a Save pressed on this phone stays shown while the copy is on the screen', async () => {
   const c = await phone('2026-12-31T08:00:01.000Z', full([job('server', 0)]));
   await c.press('save', 'computer');
