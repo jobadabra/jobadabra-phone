@@ -164,3 +164,13 @@ test('the words about where the lists come from change only for an account whose
   }
 });
 
+
+test('Always on\'s mail is not followed by "From your computer" where nothing came from a computer', () => {
+  const {default: Connect} = screen('Connect');
+  const view = made => ({screen: 'connected', number: '', offline: false, telling: false, lists, kept: {}, live: {pill: 'Live, 11:00', fresh: true, jobs: [], mail: [{id: 'm', title: 'Interview', who: 'Larkfield', line: '', tone: 'bad'}]}, made, moved: !made});
+  for (const [made, shown] of [['2027-01-05T08:00:00Z', true], ['', false]]) {
+    const words = draw(element(Connect, {openForm: nothing, start: {view: view(made)}}));
+    has(words, 'New from Always on');
+    assert.equal(words.join(' ').includes('From your computer'), shown);
+  }
+});

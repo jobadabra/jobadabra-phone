@@ -141,6 +141,7 @@ test('the screen is told when a list turns old and when it is current again', as
   for (const [answers, old] of [[{...ONLINE, store: {status: 500}}, true], [ONLINE, false], [{...ONLINE, '/api/store/focus': {status: 500}}, true], [ONLINE, false]]) {
     s.answers = answers; told.length = 0;
     await s.look(11 * 60_000);
+    assert.ok(told.length > 0, 'the screen was told');
     assert.equal(/^As of /.test(told.at(-1)), old);
   }
 });
@@ -168,4 +169,17 @@ test('a Done the computer does not take comes back as not done', () => {
   assert.deepEqual(drawn(lists, [press], NOW).next, [], 'hidden while the computer has not answered');
   const after = answered([press], {...lists, took: ['press-done-1']}, NOW);   // it took the press and left the step as it was
   assert.deepEqual([after.presses, drawn(lists, after.presses, NOW).next.map(one => one.title)], [[], ['Reply to Quarry']]);
+});
+
+// Always on's e-mail results are in no record while the computer is off, so a moved account's phone asks for them as before the move.
+const MAIL = {status: 200, ok: true, on: true, at: '2027-01-05T11:00:00Z', searched: null, paused: false, jobs: [{id: 'f', title: 'Found twice', company: 'Quarry', place: '', mode: '', fit: 90, link: 'https://example.com/f'}],
+  mail: [{id: 'm', kind: 'Interview', company: 'Larkfield', role: 'Engineer', line: 'Monday at 10', interview: '', zone: ''}]};
+
+test('with the computer off a moved account still shows what Always on read in new e-mails, and its jobs only once', async () => {
+  const s = phone({...ONLINE, live: MAIL});
+  await s.start(); await s.look(); await s.look();
+  const live = s.phone.view().live;
+  assert.deepEqual([live.mail.map(one => [one.title, one.who]), live.jobs], [[['Interview', 'Larkfield · Engineer']], []], 'the database\'s jobs already hold what Always on found');
+  s.answers = {...ONLINE, live: {status: 200, ok: true, on: false}}; await s.look(); await s.look();
+  assert.equal(s.phone.view().live, null, 'gone when our site has nothing');
 });

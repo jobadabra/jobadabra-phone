@@ -28,7 +28,7 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
           {mail.map(one => (
             <Card key={one.id} tone={one.tone}><Name>{one.title}</Name>{one.who ? <Muted>{one.who}</Muted> : null}{one.line ? <T style={{marginTop: 6}}>{one.line}</T> : null}</Card>
           ))}
-          {mail.length && (next.length || needs.total || ready.total || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
+          {mail.length && made && (next.length || needs.total || ready.total || matches.length) ? <Source title="From your computer" when={made} tone="warn" /> : null}
           {section('Needs you', 'needs', needs)}
           {next.length ? <View style={[styles.row, {gap: 8, marginLeft: 4}]}><T style={[styles.h2, styles.shrink]} accessibilityRole="header">Up next</T><Count n={next.length} /></View> : null}
           {next.map(item => (
