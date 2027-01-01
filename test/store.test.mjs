@@ -466,7 +466,13 @@ test('live: the board comes with Focus, its rows keep the presses of the same st
   const {board} = s.phone.view().lists;
   assert.deepEqual([board.yourMove.total, board.waiting.total, board.suggestions.total], [2, 1, 3]);
   assert.deepEqual(board.yourMove.items.map(item => [item.title, item.done, item.buttons.map(button => button.text)]),
-    [['Reply to Quarry Labs', 'replied', ['Open email', 'Open job']], ['Follow up with Alpine Data', 'followed_up', ['Open email', 'Open job']]]);
+    [['Reply to Quarry Labs', 'replied', ['Open email']], ['Follow up with Alpine Data', 'followed_up', ['Open email']]]);
+  // Beside an e-mail button the job is in ⋯ (as #60 has it); a row with nothing but the job keeps its button.
+  assert.deepEqual(board.yourMove.items.map(item => item.posting), ['https://jobs.example/a', 'https://jobs.example/b']);
+  assert.deepEqual(board.waiting.items[0].buttons.map(button => button.text), ['Open job']);
+  // A row that is no step of Focus has no press of its own: only the site's buttons, and its posting in ⋯ beside an e-mail.
+  assert.deepEqual([board.waiting.items[0], board.suggestions.items[0]].map(item => [item.done, item.ways, item.acts, item.posting]),
+    [[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, 'https://jobs.example/d']]);
   await s.phone.press('replied', 'a'); await s.look();
   const after = s.phone.view().lists.board;
   assert.deepEqual(after.yourMove.items.map(item => item.app), ['b']);
