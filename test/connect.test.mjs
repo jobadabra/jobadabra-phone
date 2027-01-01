@@ -483,3 +483,23 @@ test('connecting anew sends what still waits to the computer it was pressed for'
   await connected(w, p);
   assert.equal(first.presses?.size, 1);
 });
+test('a press our site rejects as malformed does not hold back the later ones', async () => {
+  const w = world(), keys = phoneKeys(); let reject = 1;
+  const c = createConnection({keys, call: (method, path, options) => (path === 'press' && reject-- > 0 ? Promise.resolve({status: 400}) : w.call(method, path, options))});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  reject = 0; w.down = true; await p.press('save', 'a'); await settle(); await p.press('save', 'b'); await settle(); w.down = false;
+  reject = 1; await p.tick();
+  assert.equal(one.presses.size, 1, 'the second went although the first was rejected');
+  await p.tick();
+  assert.equal(one.presses.size, 2, 'the rejected one is still there and is tried again at the next look');
+});
+test('an Apply does not go where the Dismiss that takes it back was rejected', async () => {
+  const w = world(), keys = phoneKeys(); let reject = 0;
+  const c = createConnection({keys, call: (method, path, options) => (path === 'press' && reject-- > 0 ? Promise.resolve({status: 400}) : w.call(method, path, options))});
+  await c.load(); const p = Object.assign(c, {keys}), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  w.down = true; await p.press('apply', 'a'); await settle(); await p.press('dismiss', 'a'); await settle(); w.down = false;
+  reject = 1; await p.tick();
+  assert.equal(one.presses?.size || 0, 0);
+});
