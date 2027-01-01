@@ -581,3 +581,12 @@ test('Disconnect counts a Dismiss that could still be undone, and sends it first
   await p.press('dismiss', 'a'); await p.disconnect();
   assert.equal(one.presses?.size, 1);
 });
+test('with a screen reader on, there is longer to undo a Dismiss', async () => {
+  const {p, posts} = await dismissing({undoMs: 20, readerMs: 60_000});
+  p.reader(true);
+  await p.press('dismiss', 'a'); await later();
+  assert.deepEqual([posts(), typeof p.view().undo], [0, 'string'], 'still there to undo');
+  await p.undo(); p.reader(false);
+  await p.press('dismiss', 'a'); await later();
+  assert.equal(posts(), 1, 'without one it is the short time again');
+});

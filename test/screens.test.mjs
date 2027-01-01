@@ -117,3 +117,8 @@ test('a Dismiss can be undone from a bar over the list, and VoiceOver hears it',
   assert.match(home, /<Button text="Undo"/);
   assert.match(read('screens/Connect.js'), /undo=\{view\.undo\} onUndo=\{\(\) => at\.undo\(\)\}/);
 });
+test('the app tells the connection whether a screen reader is on, also when that changes', () => {
+  const connect = read('screens/Connect.js');
+  assert.match(connect, /AccessibilityInfo\.isScreenReaderEnabled\(\)\.then\(on => at\.reader\(on\)\)/);
+  assert.match(connect, /AccessibilityInfo\.addEventListener\('screenReaderChanged', on => at\.reader\(on\)\)/);
+});

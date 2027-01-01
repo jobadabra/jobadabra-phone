@@ -1,6 +1,6 @@
 // The first screens of a phone that shows its computer's lists: connect, compare the number, the lists, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
 import {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
+import {AccessibilityInfo, ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
@@ -98,6 +98,11 @@ export default function Connect({openForm, onLink, start}) {
   if (!link.current) link.current = createConnection({keys, onChange: setView});
   const at = link.current;
   useEffect(() => { told.current = onLink; }, [onLink]);
+  useEffect(() => {
+    AccessibilityInfo.isScreenReaderEnabled().then(on => at.reader(on)).catch(() => {});
+    const heard = AccessibilityInfo.addEventListener('screenReaderChanged', on => at.reader(on));
+    return () => heard.remove();
+  }, [at]);
   // Runs once: the link the app was opened with stays the same for the app's whole life, and its code works once.
   useEffect(() => {
     const take = url => { if (at.take(url)) { setPage(''); told.current?.(); } };
