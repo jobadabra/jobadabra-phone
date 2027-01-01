@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
 import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
-import {countOf, found, logoOf, shown, strong, toggled, focusOf, placeLine} from '../lib/lists.mjs';
+import {countOf, found, logoOf, shown, strong, toggled, focusOf, placeLine, modeSaid} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -169,4 +169,11 @@ test('a row says a place in one short line: the first of the list and how many m
     ['Remote (Zürich, CH)', 'Remote · Zürich, CH'],
     ['Remote', 'Remote'], ['Geneva', 'Geneva'], ['', ''],
   ]) assert.equal(placeLine(full), short, full);
+});
+test('only a job that is remote everywhere is said as remote, and the mode is left out only where the place already says it', () => {
+  assert.equal(placeLine('Remote (Austria); Berlin, Germany'), 'Austria +1');
+  assert.equal(placeLine('Berlin, Germany; Remote (Austria)'), 'Berlin +1');
+  assert.equal(placeLine('Remote (Austria); Remote (Spain)'), 'Remote · Austria +1');
+  assert.deepEqual([placeLine('Remote (Austria); Remote'), placeLine('Remote; Remote'), placeLine('Remote; Berlin, Germany')], ['Remote · Austria', 'Remote', 'Remote +1']);
+  assert.deepEqual([modeSaid('Remote · Austria +1', 'Remote'), modeSaid('Remote', 'Remote'), modeSaid('remote · Europe', 'Remote'), modeSaid('Remote Valley, CA', 'Remote'), modeSaid('Austria +1', 'Remote')], [true, true, true, false, false]);
 });

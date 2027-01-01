@@ -6,7 +6,7 @@ import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {fromEdge, goesBack} from '../lib/swipe.mjs';
-import {found, placeLine} from '../lib/lists.mjs';
+import {found, modeSaid, placeLine} from '../lib/lists.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
@@ -15,7 +15,7 @@ const MODE = {Remote: 'good', Hybrid: 'info'};
 const Fact = ({icon, text, label, lines}) => { const c = useTheme(); return <View style={[styles.row, {alignItems: 'flex-start', gap: 5, flexShrink: 1, maxWidth: '100%'}]}><Icon name={icon} color={c.muted} size={16} style={{marginTop: 2}} /><T numberOfLines={lines} accessibilityLabel={label} style={{fontSize: 14, lineHeight: 20, color: c.ink2, flexShrink: 1}}>{text}</T></View>; };
 /** A card's place and work mode, on one line. The mode is not said twice where the place already starts with it. `large`: at large text the buttons go under it, as beside them it would be cut inside a word. */
 const Where = ({job, large}) => { const short = placeLine(job.place); return <View style={[styles.row, !large && styles.grow, {gap: 8}, large && {flexWrap: 'wrap'}]}>
-  {job.place ? <Fact icon="pin" text={short} label={job.place} lines={large ? undefined : 1} /> : null}{job.mode && !short.startsWith(job.mode) ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>; };
+  {job.place ? <Fact icon="pin" text={short} label={job.place} lines={large ? undefined : 1} /> : null}{job.mode && !modeSaid(short, job.mode) ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>; };
 
 function Tabs({only, setOnly}) {
   const c = useTheme();
