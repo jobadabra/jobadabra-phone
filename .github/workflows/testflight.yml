@@ -18,6 +18,8 @@ jobs:
     if: vars.TESTFLIGHT == 'on' && github.repository == 'jobadabra/jobadabra-phone' && github.ref == 'refs/heads/main'
     runs-on: macos-latest   # the same system as phone-updates.yml, so updates reach this build (same fingerprint)
     timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_STORE: ${{ vars.STORE_BUILD == 'on' && '1' || '' }}   # the version for the App Store: no lending, no updates
     outputs:
       checksum: ${{ steps.pack.outputs.checksum }}
       fingerprint: ${{ steps.print.outputs.fingerprint }}
@@ -26,6 +28,8 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - if: env.EXPO_PUBLIC_STORE == '1'
+        run: sh tools/store-strip.sh
       - run: npm ci --no-audit --no-fund
       - name: The fingerprint an update would be published with
         id: print
@@ -61,9 +65,13 @@ jobs:
         env:
           CHECKSUM: ${{ needs.build.outputs.checksum }}
           FINGERPRINT: ${{ needs.build.outputs.fingerprint }}
+          STORE_BUILD: ${{ vars.STORE_BUILD }}   # no updates there, so no fingerprint to compare
         run: |
-          [ -n "$CHECKSUM" ] && [ "$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" = "$CHECKSUM" ]
+          # one test per line: under bash -e a failure left of && does not stop the step
+          [ -n "$CHECKSUM" ]
+          [ "$(shasum -a 256 "$RUNNER_TEMP/archive.tgz" | cut -d' ' -f1)" = "$CHECKSUM" ]
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/archive.tgz"
+          [ "$STORE_BUILD" != on ] || exit 0
           built="$(cat "$(find "$RUNNER_TEMP/Jobadabra.xcarchive" -name fingerprint -type f | head -1)")"
           [ -n "$built" ] && [ "$built" = "$FINGERPRINT" ]
       - name: Sign and upload

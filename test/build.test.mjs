@@ -1,7 +1,10 @@
 // Guard: safety — without it a pull request could reach the key that puts code on the phones, a test build could be replaced by a normal update, or the person would not hear that their 7-day build ends (app.config.js, lib/build.mjs, phone-updates.yml).
 import assert from 'node:assert/strict';
-import {readFileSync, readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {cpSync, existsSync, mkdtempSync, readFileSync, readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {endLine, versionLine} from '../lib/build.mjs';
 
@@ -45,4 +48,20 @@ test('the Apple key is used on main only, in one workflow that is off until swit
   assert.match(upload, /needs\.build\.outputs\.checksum/); assert.match(upload, /needs\.build\.outputs\.fingerprint/);
   assert.ok(upload.indexOf('secrets.ASC_') > upload.indexOf('- name: Sign and upload'));
   assert.match(flow, /CODE_SIGNING_ALLOWED=NO archive/); assert.match(flow, /testFlightInternalTestingOnly -bool true/);
+});
+
+test('the store build takes no unsigned update and holds nothing that lends mobile data; the cable build keeps both', () => {
+  process.env.EXPO_PUBLIC_STORE = '1';
+  try { assert.equal(configure({config}).updates.enabled, false); } finally { delete process.env.EXPO_PUBLIC_STORE; }
+  const form = read('FormFlow.js');
+  assert.match(form, /const LEND = process\.env\.EXPO_PUBLIC_STORE !== '1';/);
+  assert.match(form, /const without = asked \|\| !LEND/, 'every way to the form goes without the phone\'s data');
+  const copy = mkdtempSync(join(tmpdir(), 'store-build-'));
+  for (const part of ['tools', 'modules/mobile-socket']) cpSync(new URL(`../${part}`, import.meta.url), join(copy, part), {recursive: true});
+  execFileSync('sh', [join(copy, 'tools/store-strip.sh')]);
+  assert.ok(!existsSync(join(copy, 'modules/mobile-socket/ios')) && !existsSync(join(copy, 'modules/mobile-socket/expo-module.config.json')));
+  assert.ok(!/requireNativeModule/.test(readFileSync(join(copy, 'modules/mobile-socket/index.js'), 'utf8')));
+  assert.ok(existsSync(new URL('../modules/mobile-socket/ios', import.meta.url)), 'the cable build still has it');
+  for (const flow of ['testflight.yml', 'ci.yml']) assert.match(read(`.github/workflows/${flow}`), /sh tools\/store-strip\.sh/);
+  assert.ok(!/EXPO_PUBLIC_STORE|store-strip/.test(read('tools/phone.sh') + read('.github/workflows/phone-updates.yml')));
 });
