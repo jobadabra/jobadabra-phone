@@ -9,6 +9,12 @@ const raw = {yourMove: {total: 0, items: []}, waiting: {total: 25, items: [item(
   suggestions: {total: 1, items: [item('s', {kind: 'nudge', buttons: [{does: 'mac', text: 'Add details'}, {does: 'later', text: 'Later'}, {does: 'link', text: 'Open', link: 'javascript:1'}]})]}};
 const how = {doneOn: {follow_up: 'followed_up'}};
 
+test('a dismissed interview takes only the item that prepares for it', () => {
+  const both = {...raw, yourMove: {total: 2, items: [item('p', {app: 'a1', kind: 'prepare'}), item('r', {app: 'a1', kind: 'reply'})]}};
+  const board = boardOf(both, {...how, cancelled: new Set(['a1'])});
+  assert.deepEqual([board.yourMove.items.map(one => one.id), board.yourMove.total, board.waiting.items.length], [['r'], 1, 1]);
+});
+
 test('only a button that does something here is drawn; one that works on the computer only is said, not drawn', () => {
   const board = boardOf(raw, how);
   assert.deepEqual(board.waiting.items[0].buttons, [{does: 'done', text: 'Done', what: 'followed_up'}, {does: 'link', text: 'Open email', link: 'https://example.com/mail'}]);
