@@ -148,3 +148,7 @@ test('Focus draws them in order: Needs you, Up next, Ready to send, new strong m
   assert.deepEqual([order.includes(-1), [...order].sort((a, b) => a - b)], [false, order]);
   assert.match(focus, /const none = !next\.length && !needs\.total && !ready\.total && !matches\.length && !mail\.length;/, 'never "Nothing needs you" over one that does');
 });
+test('New matches holds no saved job, as the computer\'s New matches holds the undecided ones only; Saved holds the saved ones', () => {
+  const jobs = [{id: 'a'}, {id: 'b'}, {id: 'c'}], ids = only => shown(jobs, {saved: ['b'], dismissed: ['c'], only}).map(job => job.id);
+  assert.deepEqual([ids(false), ids(true)], [['a'], ['b']]);
+});
