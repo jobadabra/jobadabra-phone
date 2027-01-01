@@ -32,6 +32,6 @@ test('Focus does not say "up to date" when the app cannot know it', () => {
   assert.match(read('screens/Applying.js'), /\{away \? <Away away=\{away\} style=/);
 });
 test('a job asked to Apply says so on its card and on Focus', () => {
-  assert.match(read('screens/Jobs.js'), /\{job\.waiting \? <Muted style=\{\{marginTop: 8\}\}>\{WAITING\}<\/Muted> : null\}/);
-  assert.match(read('screens/Focus.js'), /\{job\.waiting \? <Muted>\{WAITING\}<\/Muted> : null\}/);
+  assert.match(read('screens/Jobs.js'), /\{job\.waiting \? <Muted style=\{\{marginTop: 8\}\}>\{job\.unsent \? NOT_SENT : WAITING\}<\/Muted> : null\}/);
+  assert.match(read('screens/Focus.js'), /\{job\.waiting \? <Muted>\{job\.unsent \? NOT_SENT : WAITING\}<\/Muted> : null\}/);
 });

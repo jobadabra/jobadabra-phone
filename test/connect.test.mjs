@@ -399,3 +399,27 @@ test('Apply goes to the computer once, and only to one that takes it', async () 
   assert.deepEqual(presses().map(one => [one.what, one.job]), [['apply', 'a']]);
   assert.equal(p.view().lists.jobs.find(job => job.id === 'a').waiting, true);
 });
+test('a press leaves at once, without waiting for the next look, and says so until our site has it', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  const unsent = () => p.view().lists.jobs.find(job => job.id === 'a').unsent, posts = () => w.calls.filter(call => call === 'POST press').length;
+  w.down = true;
+  await p.press('apply', 'a'); await settle();
+  assert.deepEqual([posts(), unsent()], [1, true], 'tried at once; no connection');
+  w.down = false;
+  await p.tick(); await settle();
+  assert.deepEqual([posts(), unsent(), one.presses.size], [2, false, 1], 'the usual look takes it');
+  await p.press('save', 'a'); await settle();
+  assert.deepEqual([posts(), one.presses.size], [3, 2], 'no look in between');
+});
+test('one press is never on its way twice, and one made meanwhile goes right after it', async () => {
+  const w = world(), p = await phone(w), one = await connected(w, p);
+  w.copy(made({apply: 1}), 5); await p.tick();
+  let release; const posts = () => w.calls.filter(call => call === 'POST press').length;
+  w.hook = (method, path) => (path === 'press' && !release ? new Promise(resolve => { release = resolve; }) : undefined);
+  await p.press('apply', 'a'); await settle();
+  await p.press('save', 'a'); const look = p.tick(); await settle();
+  assert.equal(posts(), 1, 'neither the second press nor the look sends beside it');
+  release(); await look; await settle();
+  assert.deepEqual([posts(), one.presses.size], [2, 2]);
+});

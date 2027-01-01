@@ -3,7 +3,7 @@ import {Pressable, ScrollView, View} from 'react-native';
 import {Away, Button, Card, Count, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
-import {WAITING} from '../lib/copy.mjs';
+import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 
 export function Focus({live, made, away, state, fresh, next, matches, does, openJob, onSub, onPhone}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [], none = !next.length && !matches.length && !mail.length;
@@ -32,7 +32,7 @@ export function Focus({live, made, away, state, fresh, next, matches, does, open
           {matches.length ? <View style={[styles.row, {gap: 8, marginLeft: 4, marginTop: 4}]}><T style={styles.h2} accessibilityRole="header">New strong matches</T><Count n={matches.length} quiet /></View> : null}
           {matches.length ? <Card style={{paddingVertical: 0}}>{matches.map((job, n) => (
             <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => [styles.row, {paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: c.line}, pressed && styles.dim]}>
-              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />
+              <Ring fit={job.fit} /><View style={styles.grow}><Name>{job.title}</Name><Muted>{[job.company, job.mode === 'Remote' ? job.mode : job.place].filter(Boolean).join(' · ')}</Muted>{job.waiting ? <Muted>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}</View><Icon name="chevron" color={c.muted} size={18} />
             </Pressable>))}</Card> : null}
         </ScrollView>
       )}
