@@ -104,7 +104,7 @@ test('a taken asking keeps the button away until Applying has the job', () => {
   const jobs = [{id: 'a', role: 'Office Assistant', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
   const taken = answered([press], lists({jobs, apply: 1, took: ['p1']}), NOW).presses;
   assert.deepEqual(taken.map(one => [one.taken, one.no]), [[true, '']]);
-  assert.deepEqual([drawn(lists({jobs, apply: 1}), taken, NOW + 4 * 86400_000).jobs[0]].map(job => [job.waiting, job.canApply]), [[true, false]]);
+  assert.deepEqual([drawn(lists({jobs, apply: 1}), taken, NOW + 2 * 86400_000).jobs[0]].map(job => [job.waiting, job.canApply]), [[true, false]]);
   assert.equal(answered(taken, lists({jobs, applying: [app('1')]}), NOW).presses.length, 0);
 });
 test('a refusal is said, and Apply comes back only where the person can put it right', () => {
@@ -112,6 +112,7 @@ test('a refusal is said, and Apply comes back only where the person can put it r
   const after = no => { const left = answered([press], lists({jobs, took: ['p1'], refused: {p1: no}}), NOW).presses; return drawn(lists({jobs, apply: 1}), left, NOW).jobs[0]; };
   assert.deepEqual([after('sent').refused, after('sent').canApply, after('sent').waiting], ['You already applied to this job.', false, false]);
   assert.deepEqual([after('setup').canApply, after('unheard of').refused], [true, REFUSED.other]);
+  assert.deepEqual([after('cancelled').refused, after('cancelled').canApply], ['You cancelled this on your computer.', true]);
   const old = drawn(lists({jobs, apply: 1}), [press], NOW + 4 * 86400_000).jobs[0];
   assert.deepEqual([old.refused, old.canApply, old.waiting], [REFUSED.old, true, false]);
 });
@@ -133,4 +134,18 @@ test('Save pressed after Apply does not take the asking back', () => {
 test('Apply is not offered where an application has the same title and company, whichever posting it is', () => {
   const job = (id, place) => ({id, role: 'Office Assistant', company: 'Practice Co', place});
   assert.deepEqual(drawn(lists({jobs: [job('x', 'Zurich'), job('y', 'Geneva')], apply: 1, applying: [app('1')]}), [], NOW).jobs.map(one => one.canApply), [false, false]);
+});
+
+test('an asking the computer took, with no Applying row and no reason after 3 days, says it did not start and offers Apply again', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], taken = [{id: '1', what: 'apply', job: 'a', at: NOW, sent: true, taken: true, no: ''}], later = NOW + 3 * 86400_000 + 1;
+  const [before] = drawn(lists({jobs, apply: 1}), taken, NOW + 86400_000).jobs, [after] = drawn(lists({jobs, apply: 1}), taken, later).jobs;
+  assert.deepEqual([before.refused, before.canApply], ['', false]);
+  assert.deepEqual([after.refused, after.canApply, after.waiting], [REFUSED.old, true, false]);
+  const [shown] = drawn(lists({jobs, apply: 1, applying: [{role: 'Clerk', company: 'Practice Co'}]}), taken, later).jobs;
+  assert.deepEqual([shown.refused, shown.canApply], ['', false], 'Applying has it: nothing to say');
+});
+test('an Apply your computer never took is old after 3 days, whatever stands under Applying with the same name', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], untaken = [{id: '1', what: 'apply', job: 'a', at: NOW, sent: true}];
+  const [shown] = drawn(lists({jobs, apply: 1, applying: [{role: 'Clerk', company: 'Practice Co'}]}), untaken, NOW + 3 * 86400_000 + 1).jobs;
+  assert.deepEqual([shown.refused, shown.waiting], [REFUSED.old, false]);
 });
