@@ -27,7 +27,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   const common = {state, fresh, onSub, onPhone, openForm, openJob: setOpen};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? setOpen(item.job) : web(item.does));
   const screens = {
-    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} />,
+    Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} away={away} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, save}} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={row => setOpen(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []})} />,
   };
