@@ -34,3 +34,6 @@ test('thousands of script tags that never close are read quickly', () => {
   blocksOf('<script>'.repeat(40_000));
   assert.ok(Date.now() - at < 500);
 });
+test('a numbered list keeps its numbers; a bulleted one has none', () => {
+  assert.deepEqual(blocksOf('1. Call\n2) Test\n- Rest').map(block => [block.kind, block.mark]), [['item', '1.'], ['item', '2.'], ['item', '•']]);
+});

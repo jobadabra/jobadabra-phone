@@ -102,7 +102,7 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
 const Posting = ({text}) => { const c = useTheme(); return <View style={{gap: 8, marginTop: 6}}>{blocksOf(text).map((block, n) => {
   const ink = {lineHeight: 22, color: block.kind === 'head' ? c.ink : c.ink2};   // a span sets its own colour, so it is given again
   const words = <T accessibilityRole={block.kind === 'head' ? 'header' : undefined} style={[ink, block.kind === 'head' && styles.strong, block.kind === 'item' && styles.grow]}>{block.spans.map((span, i) => <T key={i} style={[ink, span.bold && styles.strong]}>{span.text}</T>)}</T>;
-  return block.kind === 'item' ? <View key={n} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><T style={{lineHeight: 22, color: c.muted}}>•</T>{words}</View> : <View key={n}>{words}</View>;
+  return block.kind === 'item' ? <View key={n} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><T style={{lineHeight: 22, color: c.muted}}>{block.mark}</T>{words}</View> : <View key={n}>{words}</View>;
 })}</View>; };
 
 const List = ({title, icon, tone, lines}) => { const c = useTheme(); return lines.length ? (
