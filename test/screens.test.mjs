@@ -37,7 +37,7 @@ test('the made-up jobs are shown only in an example build, or on a press and und
   assert.equal(uses.length, 1);
   assert.match(before, /function ExamplePage\([\s\S]*This is an example\.<\/T> The jobs are made up\.[^]*$/);
   assert.match(read('App.js'), /\{EXAMPLE \? null : <View[^\n]*<Connect /, 'a normal build starts with connecting, or the person\'s own lists');
-  assert.match(read('screens/Connect.js'), /view\.lists \? <Home lists=\{\{\.\.\.view\.lists, kept: view\.kept\}\}/, 'a connected phone draws its own lists');
+  assert.match(read('screens/Connect.js'), /view\.lists \? <Home lists=\{\{\.\.\.view\.lists, kept: view\.kept, unseen: view\.unseen\}\}/, 'a connected phone draws its own lists');
   assert.ok(!/\b(JOBS|NEXT|SAVED|STEPS)\b/.test(read('screens/Home.js').split('export function Example')[0].split('export default function Home')[1]), 'and never the made-up ones in their place');
   for (const file of ['.github/workflows/ci.yml', 'tools/phone.sh', 'app.json']) assert.ok(!/EXPO_PUBLIC_EXAMPLE/.test(read(file)), file);
 });
@@ -121,4 +121,11 @@ test('the app tells the connection whether a screen reader is on, also when that
   const connect = read('screens/Connect.js');
   assert.match(connect, /AccessibilityInfo\.isScreenReaderEnabled\(\)\.then\(on => at\.reader\(on\)\)/);
   assert.match(connect, /AccessibilityInfo\.addEventListener\('screenReaderChanged', on => at\.reader\(on\)\)/);
+});
+test('a new job says New on its card, and the list tells the phone it was looked at', () => {
+  const jobs = read('screens/Jobs.js');
+  assert.match(read('screens/Connect.js'), /lists=\{\{\.\.\.view\.lists, kept: view\.kept, unseen: view\.unseen\}\} looked=\{\(\) => at\.looked\(\)\}/);
+  assert.match(read('screens/Home.js'), /unseen=\{unseen\} looked=\{looked\}/);
+  assert.match(jobs, /useEffect\(\(\) => \{ looked\?\.\(\); \}, \[there\]\);/);
+  assert.equal(jobs.split('<Pill text="New" tone="info" />').length, 3, 'both kinds of card');
 });
