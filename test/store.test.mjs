@@ -230,7 +230,7 @@ test('live: only our server is read, Focus is the site\'s own, and nothing says 
   assert.deepEqual([view.lists.jobs.map(one => one.id), view.lists.next.map(one => one.title), view.made, view.away, view.live, view.asOf], [['a'], ['Reply to Quarry'], '', null, null, '']);
   s.asked.length = 0;
   s.now += 20_000; await s.look();
-  assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`]);
+  assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, 'live']);   // `live`: Always on's new e-mails, which no record holds while the computer is off
 });
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
