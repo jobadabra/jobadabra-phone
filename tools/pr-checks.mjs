@@ -52,7 +52,9 @@ const DRAWS = /^(screens\/|App\.js$|FormFlow\.js$)/;
 export function picturesMissing(changed, body) {
   const drawn = (changed || []).find(file => DRAWS.test(file)), text = String(body || '');
   if (!drawn || /^\W*No visible change: \S/im.test(text)) return '';
-  if (/^\|.*(!\[|<img )/m.test(text)) return '';
+  // A picture counts only in the screens' own table: one elsewhere in the text is not a before and after.
+  const table = /^\|\s*What changed\s*\|\s*Before\s*\|\s*After\s*\|.*\n((?:\|.*(?:\n|$))+)/im.exec(text.replace(/\r/g, ''))?.[1] || '';
+  if (/!\[|<img /.test(table)) return '';
   if (/no screenshots/i.test(text)) return `${drawn} changed, and "No screenshots" is not taken here: take before and after pictures in the iOS simulator (made-up jobs only), or write "No visible change: <why>".`;
   return `${drawn} changed: the description needs before and after pictures in its "What changed | Before | After" table, or "No visible change: <why>".`;
 }

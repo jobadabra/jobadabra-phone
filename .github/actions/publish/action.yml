@@ -44,9 +44,12 @@ runs:
       run: |
         eas="$RUNNER_TEMP/eas/node_modules/.bin/eas"; runtime() { jq -r '[.. | objects | .runtimeVersion? // empty] | first // empty' "$1"; }
         # A run that started later than a newer merge must not put older code on top of it.
-        head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" || head=''
-        [ -n "$head" ] || { echo "Nothing was published: where main is now could not be read." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
-        if [ "$head" != "$GITHUB_SHA" ]; then echo "Nothing was published here: main has moved on, and the newer merge's run publishes." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        latest() {   # stops here unless main is still at this run's commit
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" || head=''
+          [ -n "$head" ] || { echo "Nothing was published: where main is now could not be read." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          if [ "$head" != "$GITHUB_SHA" ]; then echo "Nothing was published here: main has moved on, and the newer merge's run publishes." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        }
+        latest
         # From Linux only with a fingerprint to hold to, worked out again here, from what was just installed, before anything goes out.
         if [ "$RUNNER_OS" = Linux ]; then
           here="$(npx expo-updates fingerprint:generate --platform ios | jq -r .hash)" || here=''
@@ -56,6 +59,7 @@ runs:
         listed=yes; "$eas" update:list --branch preview --platform ios --limit 1 --json --non-interactive > "$RUNNER_TEMP/before.json" 2> "$RUNNER_TEMP/before.err" || { listed=no; echo '{}' > "$RUNNER_TEMP/before.json"; }
         before="$(runtime "$RUNNER_TEMP/before.json")"
         if [ -n "$EXPECT" ] && [ "$before" != "$EXPECT" ]; then echo "Nothing was published here: the last published app is not known to have these built-in parts. It goes after the Mac checks." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+        latest   # again: a merge may have landed while the checks above ran
         "$eas" update --channel preview --environment preview --platform ios --message "$(printf '%s' "$MESSAGE" | head -n 1 | cut -c1-200)" --json --non-interactive > "$RUNNER_TEMP/after.json"
         after="$(runtime "$RUNNER_TEMP/after.json")"
         [ -n "$after" ] || { echo "Expo named no runtime version for this update." | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }

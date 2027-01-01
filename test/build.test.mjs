@@ -80,10 +80,10 @@ test('the store build takes no unsigned update and holds nothing that lends mobi
 test('from Linux nothing goes out unless the fingerprint is read, and is the checked one and the last published one', () => {
   const steps = read('.github/actions/publish/action.yml'), script = steps.slice(steps.indexOf('    - name: Publish\n')).split('      run: |\n')[1].replace(/^        /gm, '');
   const one = 'a'.repeat(40), two = 'b'.repeat(40);
-  const send = ({head = 'c0de', here = one, last = one, expect = one, os = 'Linux'} = {}) => {
+  const send = ({head = 'c0de', then = head, here = one, last = one, expect = one, os = 'Linux'} = {}) => {
     const dir = mkdtempSync(join(tmpdir(), 'publish-')), bin = join(dir, 'eas/node_modules/.bin'); mkdirSync(bin, {recursive: true});
     const fake = (path, body) => { writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
-    fake(join(dir, 'gh'), head ? `echo ${head}` : 'exit 1');
+    fake(join(dir, 'gh'), head ? `if [ -f "${dir}/asked" ]; then echo ${then}; else touch "${dir}/asked"; echo ${head}; fi` : 'exit 1');
     fake(join(dir, 'npx'), here ? `echo '{"hash":"${here}"}'` : 'exit 1');
     fake(join(bin, 'eas'), `if [ "$1" = update:list ]; then ${last ? `echo '[{"runtimeVersion":"${last}"}]'` : 'exit 1'}; else touch "${dir}/sent"; echo '[{"runtimeVersion":"${one}"}]'; fi`);
     let failed = false;
@@ -92,6 +92,7 @@ test('from Linux nothing goes out unless the fingerprint is read, and is the che
   };
   assert.deepEqual(send(), {sent: true, failed: false});
   for (const off of [{expect: ''}, {here: ''}, {here: two}, {last: ''}, {last: two}, {head: 'newer'}]) assert.deepEqual(send(off), {sent: false, failed: false}, JSON.stringify(off));
+  assert.deepEqual(send({then: 'newer'}), {sent: false, failed: false}, 'a newer merge landed in between');
   assert.deepEqual(send({head: ''}), {sent: false, failed: true}, 'not knowing where main is turns the run red');
   assert.deepEqual(send({os: 'macOS', expect: '', last: two}), {sent: true, failed: false}, 'after the Mac checks it goes out as before');
 });
