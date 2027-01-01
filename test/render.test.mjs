@@ -113,6 +113,23 @@ test('a heading that shares its row may shrink, so it wraps instead of running o
 });
 
 // Why (owner, 1 January 2027): an update may go out before the app was started on a Mac, and one that throws after the first screen is not undone by itself.
+test('a row\'s ⋯ offers the posting and its way out, and an interview is asked about before it is dismissed', () => {
+  const opened = [], sheets = [], alerts = [], pressed = [];
+  native.ActionSheetIOS = {showActionSheetWithOptions: (options, chosen) => sheets.push({options, chosen})};
+  native.Alert = {alert: (title, text, buttons) => alerts.push({title, text, buttons})};
+  OUTSIDE['expo-linking'] = stub;
+  const {Focus} = screen('Focus');
+  const item = {id: '1', icon: 'mic', tone: 'bad', title: 'Prepare for Quarry', company: 'Quarry', lines: [], pill: '', button: '', does: '', app: 'app-9', ways: [{press: 'interview_cancelled', label: 'Dismiss interview', ask: 'Really?'}]};
+  const find = node => (Array.isArray(node) ? node.flatMap(find) : !node || typeof node !== 'object' ? [] : node.props?.text === '⋯' ? [node] : typeof node.type === 'function' ? find(node.type(node.props)) : find(node.props?.children));
+  const [more] = find(element(Focus, {state: 'list', next: [item], needs: {groups: [], total: 0}, ready: {groups: [], total: 0}, matches: [], does: nothing, done: (what, app) => pressed.push([what, app])}));
+  assert.equal(more.props.label, 'More for Prepare for Quarry');
+  more.props.onPress();
+  assert.deepEqual([sheets[0].options.options, sheets[0].options.cancelButtonIndex], [['Dismiss interview', 'Cancel'], 1]);
+  sheets[0].chosen(1); assert.deepEqual([alerts.length, pressed], [0, []], 'Cancel does nothing');
+  sheets[0].chosen(0); assert.deepEqual([alerts[0].title, alerts[0].text, pressed], ['Dismiss interview', 'Really?', []]);
+  alerts[0].buttons[1].onPress(); assert.deepEqual(pressed, [['interview_cancelled', 'app-9']]);
+  delete native.ActionSheetIOS; delete native.Alert;
+});
 test('lists with nothing in them draw on every tab', () => {
   const {default: Home} = screen('Home');
   const none = drawn({version: 1, made: LIVE.made, focus: [], jobs: [], applying: []});

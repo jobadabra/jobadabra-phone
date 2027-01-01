@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import {AccessibilityInfo, Keyboard, Linking, Pressable, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {DONE} from '../lib/copy.mjs';
 import {JOBS, LIVE, NEXT, SAVED, STEPS} from '../lib/example.mjs';
 import {countOf, shown, strong, toggled, focusOf} from '../lib/lists.mjs';
 import {Applying, Badge} from './Applying';
@@ -59,7 +60,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
         {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
-        {undo && !open ? <Undo key={undo} said={undoing && undoing !== 'dismiss' ? 'Done.' : 'Dismissed.'} onPress={onUndo} /> : null}
+        {undo && !open ? <Undo key={undo} said={DONE.includes(undoing) ? 'Done.' : 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
         {open ? null : <View style={{flexDirection: 'row', paddingHorizontal: 16}}>
