@@ -225,3 +225,14 @@ test('a board with totals and nothing that can be drawn leaves Up next as it was
   const next = [{id: 'n', icon: 'chat', tone: 'info', title: 'Reply to Example Robotics', company: '', lines: [], pill: '', button: '', does: ''}];
   has(draw(element(Home, {...full, lists: {...lists, next, board}, start: {tab: 'Focus'}})), 'Reply to Example Robotics');
 });
+
+test('a job with no posting text says so where "About the job" would be, with the one button that opens it', () => {
+  const {Job} = screen('Jobs');
+  for (const decide of [true, false]) {
+    const page = draw(element(Job, {job: {...lists.jobs[0], about: ''}, decide, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing, openPosting: nothing}));
+    has(page, 'About the job'); has(page, 'We don’t have this job’s description. Open the posting to read it.');
+    assert.equal(page.filter(word => word === 'Open posting').length, 1, 'one button with the words: the bottom one is not drawn twice');
+  }
+  const nowhere = draw(element(Job, {job: {...lists.jobs[0], about: ''}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing}));
+  assert.ok(!nowhere.includes('About the job'), 'nothing to open, nothing to say');
+});
