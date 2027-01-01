@@ -137,7 +137,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
             : <Button text="Apply" kind="key" onPress={() => setAsking(true)} />}
       </View> : null}
       {!decide && !job.about ? null : <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: job.waiting || job.refused || (decide && apply && job.canApply) ? 0 : 1, borderTopColor: c.line}}>
-        {decide ? <><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'solid'} style={styles.grow} onPress={() => save(job.id)} />{openPosting ? <IconButton icon="external" label="Open posting" size={48} onPress={openPosting} /> : null}</>
+        {decide ? <><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'solid'} style={styles.grow} onPress={() => save(job.id)} />{openPosting && job.about ? <IconButton icon="external" label="Open posting" size={48} onPress={openPosting} /> : null}</>
           : openPosting && job.about ? <Button text="Open posting" style={styles.grow} onPress={openPosting} /> : null}
       </View>}
     </View>

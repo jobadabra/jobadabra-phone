@@ -50,6 +50,7 @@ const screen = name => load(join(root, 'screens', `${name}.js`));
 const flat = style => Object.assign({}, ...[style].flat(9).filter(Boolean));
 const tight = new Set();   // headings beside something in a row that may not shrink: at a large text size they run off a small iPhone
 const words_of = node => (Array.isArray(node) ? node.map(words_of).join('') : typeof node === 'object' ? '' : String(node ?? ''));
+const spoken = [];   // the labels of what was drawn: a button that is only a picture has no words
 /** Draws `node` down to native parts, presses everything that can be pressed, and returns the words on it. */
 function draw(node, words = []) {
   if (node == null || typeof node === 'boolean') return words;
@@ -57,6 +58,7 @@ function draw(node, words = []) {
   if (typeof node !== 'object') { words.push(String(node)); return words; }
   const {type, props} = node;
   if (typeof type === 'function') return draw(type(props), words);
+  if (props.accessibilityLabel) spoken.push(props.accessibilityLabel);
   const style = flat(typeof props.style === 'function' ? props.style({pressed: false}) : props.style);
   if (style.flexDirection === 'row' && style.flexWrap !== 'wrap') for (const child of [props.children].flat(9)) {
     const own = child?.props && flat(child.props.style);
@@ -229,9 +231,10 @@ test('a board with totals and nothing that can be drawn leaves Up next as it was
 test('a job with no posting text says so where "About the job" would be, with the one button that opens it', () => {
   const {Job} = screen('Jobs');
   for (const decide of [true, false]) {
+    spoken.length = 0;
     const page = draw(element(Job, {job: {...lists.jobs[0], about: ''}, decide, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing, openPosting: nothing}));
     has(page, 'About the job'); has(page, 'We don’t have this job’s description. Open the posting to read it.');
-    assert.equal(page.filter(word => word === 'Open posting').length, 1, 'one button with the words: the bottom one is not drawn twice');
+    assert.equal([...page, ...spoken].filter(word => word === 'Open posting').length, 1, 'one way to open it: the bottom one, words or picture, is not drawn too');
   }
   const nowhere = draw(element(Job, {job: {...lists.jobs[0], about: ''}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing}));
   assert.ok(!nowhere.includes('About the job'), 'nothing to open, nothing to say');
