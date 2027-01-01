@@ -206,3 +206,61 @@ test('nothing about the store is logged or written', () => {
   const source = readFileSync(new URL('../lib/store.mjs', import.meta.url), 'utf8');
   assert.ok(!/console\.|keys\.|AsyncStorage|FileSystem/.test(source));
 });
+
+/** A phone already connected, in live mode. `answers`: what our site says, by path; 0 = no internet. */
+function livePhone(answers, file = {text: ''}) {
+  const asked = [], sent = [];
+  const s = {asked, sent, file, answers, now: NOW, forgot: 0};
+  const saved = JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k'}, next: null, leaving: []});
+  const keys = {load: async () => saved, save: async () => {}, kept: async () => s.file.text || null, keep: async (_, text) => { s.file.text = text; },
+    forget: async () => { s.file.text = ''; s.forgot++; }, random: n => new Uint8Array(n).fill(++s.count), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
+  s.count = 0;
+  s.call = async (method, path, {body} = {}) => { asked.push(path); if (body) sent.push(body); const key = Object.keys(s.answers).find(each => path.startsWith(each)); return s.answers[key] || {status: 404}; };
+  s.phone = createConnection({keys, call: s.call, now: () => s.now, liveData: true});
+  s.look = async () => { await s.phone.tick(); await settle(); };
+  return s;
+}
+const FOCUS = {status: 200, ok: true, rev: 'f1', items: [{kind: 'reply', title: 'Reply to Quarry', company: 'Quarry', line: '', due: '', tone: 'info', button: '', link: '', job: ''}]};
+const ONLINE = {store: full([job('a', 0)]), '/api/store/focus': FOCUS};
+
+test('live: only our server is read, Focus is the site\'s own, and nothing says "from your computer"', async () => {
+  const s = livePhone(ONLINE);
+  await s.phone.load(); await s.look();
+  const view = s.phone.view();
+  assert.deepEqual([view.lists.jobs.map(one => one.id), view.lists.next.map(one => one.title), view.made, view.away, view.live, view.asOf], [['a'], ['Reply to Quarry'], '', null, null, '']);
+  assert.deepEqual(s.asked, ['store', '/api/store/focus']);
+});
+test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
+  const first = livePhone(ONLINE);
+  await first.phone.load(); await first.look();
+  const again = livePhone({store: {status: 0}}, first.file);
+  again.now = NOW + 3_600_000;
+  await again.phone.load(); await again.look(); await again.look();
+  const view = again.phone.view();
+  assert.deepEqual([view.offline, view.lists.jobs.map(one => one.id), view.lists.next.length], [true, ['a'], 1]);
+  assert.match(ageLine(view), /^As of \d{1,2} \w{3}, \d\d:\d\d$/);
+});
+test('live: the yes taken back or this phone disconnected removes what was kept', async () => {
+  for (const reply of [{status: 403, ok: false, error: 'no consent'}, {status: 410, ok: false, error: 'disconnected'}]) {
+    const s = livePhone(ONLINE);
+    await s.phone.load(); await s.look();
+    assert.ok(s.file.text);
+    s.answers = {store: reply};
+    s.now += 61_000; await s.look();
+    assert.deepEqual([s.file.text, s.phone.view().lists], ['', null], String(reply.status));
+  }
+});
+test('live: Save is written straight to the database; "gone" ends it, no internet keeps it', async () => {
+  const s = livePhone({...ONLINE, act: {status: 0}});
+  await s.phone.load(); await s.look();
+  await s.phone.press('save', 'a'); await settle();
+  assert.deepEqual([s.sent.at(-1).what, s.sent.at(-1).job, s.phone.view().lists.saved], ['save', 'a', ['a']]);
+  s.answers = {...ONLINE, act: {status: 200, ok: true, rev: 'r2'}};
+  await s.look();
+  assert.equal(s.sent.length, 2);
+  assert.equal(s.sent[0].opId, s.sent[1].opId);
+  s.answers = {...ONLINE, act: {status: 404, error: 'gone'}};
+  await s.phone.press('save', 'a'); await settle(); await s.look();
+  assert.equal(s.sent.length, 3);
+  assert.deepEqual(s.phone.view().lists.saved, []);
+});
