@@ -39,7 +39,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   // The list with the search field stays mounted under the job, so its keyboard would stay over the job too.
   const openJob = job => { Keyboard.dismiss(); setOpen(job); };
   const mine = focusOf(steps, next), openStep = name => { setStep(name); setTab('Applying'); };
-  const openRow = row => openJob(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []});
+  const openRow = row => openJob({...(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []}), note: row.note});
   const common = {state, fresh, onSub, onPhone, openForm, openJob};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? openJob(item.job) : web(item.does));
   const screens = {
@@ -52,7 +52,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
       <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
-        {open ? <Job job={jobs.find(job => job.id === open.id) || open} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
+        {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
         {undo && !open ? <Undo key={undo} said={undoing && undoing !== 'dismiss' ? 'Done.' : 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>

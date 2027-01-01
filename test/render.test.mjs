@@ -174,3 +174,12 @@ test('Always on\'s mail is not followed by "From your computer" where nothing ca
     assert.equal(words.join(' ').includes('From your computer'), shown);
   }
 });
+
+test('a "Needs you" row opens a page that says what waits and what to do', () => {
+  const row = (section, mark) => ({id: section, role: 'Role', company: 'Example Robotics', place: '', fit: null, step: 'needs', section, mark, sent: '', form: ''});
+  const {steps} = drawn({focus: [], jobs: [], applying: [row('answer', 'Answer'), row('start', ''), row('one', 'Sign in')]});
+  assert.deepEqual(steps.needs.map(group => group.rows[0].note), [['Sign in', 'Finish this on your computer'], ['Answer questions', 'Finish this on your computer'], ['Not started yet', 'Finish this on your computer']]);
+  const {Job} = screen('Jobs');
+  const page = draw(element(Job, {job: {...lists.jobs[0]}, note: ['Answer questions', 'Finish this on your computer'], from: 'Focus', back: nothing, saved: false, save: nothing, dismiss: nothing}));
+  has(page, 'Answer questions'); has(page, 'Finish this on your computer');
+});
