@@ -606,7 +606,7 @@ test('a press made while a send fails gets one more try, not a run of them', asy
 });
 
 const newOf = p => p.view().unseen;
-const jobsOf = ids => made({jobs: ids.map(id => ({...JOB, id}))});
+const jobsOf = ids => made({jobs: ids.map(id => ({...JOB, id, link: `https://example.com/job/${id}`}))});
 test('a job is new when this phone has not shown it: none on the first look, marked for that visit, gone at the next', async () => {
   let at = Date.now();
   const w = world(), keys = phoneKeys(), c = createConnection({keys, call: w.call, now: () => at}); await c.load();
@@ -635,4 +635,25 @@ test('what was shown is kept after a restart, stays small, and goes at disconnec
   assert.equal(JSON.parse(keys.held.get('known')).now.seen.length, 500);
   await again.disconnect();
   assert.ok(!keys.held.get('known').includes('seen'));
+});
+test('what Always on found is marked too, and only an unreadable mark of it is kept', async () => {
+  const w = world(), {p, one, look} = await watching(w);
+  w.copy(listsWith([JOB]), 2, {one}); await look(); await p.looked();
+  w.live = found('Role of live', 'https://example.com/7'); await look(1); await p.looked();
+  assert.deepEqual(newOf(p), [], 'the first answer of Always on is not new either, though the computer\'s jobs were looked at before it came');
+  w.live = {...w.live, jobs: [...w.live.jobs, {...w.live.jobs[0], id: '9', title: 'Second live', link: 'https://example.com/9'}]}; await look(1); await p.looked();
+  assert.deepEqual(newOf(p), ['live 9']);
+  const kept = [...p.keys.held.values()].map(String).join('\n');
+  for (const text of ['example.com', 'Second live', 'Role of live', 'live 9']) assert.ok(!kept.includes(text), text);
+  const {seen, salt} = JSON.parse(p.keys.held.get('known')).now;
+  assert.equal(fromText(salt).length, 32);
+  assert.ok(seen.every(mark => fromText(mark).length === 8));
+});
+test('a job that goes from Always on to the computer is the same job: it is not new a second time', async () => {
+  const w = world(), {p, one, look} = await watching(w);
+  w.copy(listsWith([JOB]), 2, {one}); w.live = found('Role of live', 'https://example.com/7'); await look(); await look(1); await p.looked();
+  p.left(); p.returned();
+  w.copy(made({jobs: [JOB, {...JOB, id: 'moved', link: 'https://example.com/7'}]}), 3, {one}); await look(1); await p.looked();
+  assert.equal(p.view().lists.jobs.length, 2);
+  assert.deepEqual(newOf(p), []);
 });
