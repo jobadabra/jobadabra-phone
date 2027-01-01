@@ -144,3 +144,8 @@ test('an asking the computer took, with no Applying row and no reason after 3 da
   const [shown] = drawn(lists({jobs, apply: 1, applying: [{role: 'Clerk', company: 'Practice Co'}]}), taken, later).jobs;
   assert.deepEqual([shown.refused, shown.canApply], ['', false], 'Applying has it: nothing to say');
 });
+test('an Apply your computer never took is old after 3 days, whatever stands under Applying with the same name', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], untaken = [{id: '1', what: 'apply', job: 'a', at: NOW, sent: true}];
+  const [shown] = drawn(lists({jobs, apply: 1, applying: [{role: 'Clerk', company: 'Practice Co'}]}), untaken, NOW + 3 * 86400_000 + 1).jobs;
+  assert.deepEqual([shown.refused, shown.waiting], [REFUSED.old, false]);
+});
