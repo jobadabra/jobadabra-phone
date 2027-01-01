@@ -18,7 +18,7 @@ const element = (type, props) => { assert.ok(type, 'a component that does not ex
 const nothing = () => {}, stub = new Proxy(function () {}, {get: (_, key) => (key === 'then' ? undefined : key === Symbol.toPrimitive ? () => '' : stub), apply: () => stub});
 const react = {useState: first => [typeof first === 'function' ? first() : first, nothing], useEffect: nothing, useRef: current => ({current}), useMemo: make => make(), useCallback: run => run};
 const native = new Proxy({
-  StyleSheet: {create: styles => styles, hairlineWidth: 1, absoluteFill: {}}, useColorScheme: () => 'dark', PanResponder: {create: () => ({panHandlers: {}})},
+  StyleSheet: {create: styles => styles, hairlineWidth: 1, absoluteFill: {}}, Animated: {View: 'View', Value: function () {}, timing: () => ({start: () => {}, stop: () => {}})}, useColorScheme: () => 'dark', PanResponder: {create: () => ({panHandlers: {}})},
 }, {get: (own, name) => (name in own ? own[name] : /^(View|Text|Pressable|ScrollView|TextInput|Image|ActivityIndicator)$/.test(name) ? name : stub)});
 const OUTSIDE = {
   react, 'react/jsx-runtime': {jsx: element, jsxs: element, Fragment: 'Fragment'}, 'react-native': native,
@@ -26,7 +26,7 @@ const OUTSIDE = {
   '../modules/code-scanner': {CodeScanner: 'CodeScanner', mayScan: async () => true}, '../modules/phone-keys': {keys: {}},
   './modules/app-build': {signedUntil: () => null}, './modules/mobile-socket': {openSocket: async () => stub},
   'expo-keep-awake': stub, 'expo-clipboard': stub, 'expo-linking': stub, 'expo-updates': {}, 'react-native-webview': {WebView: 'WebView'},
-  './app.json': JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')),
+  './app.json': JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')), '../app.json': JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')), '../modules/app-build': {signedUntil: () => null},
 };
 const loaded = new Map();
 function load(path) {
@@ -138,4 +138,13 @@ test('a locked copy that cannot be opened leaves a screen that draws', async () 
 test('the app\'s shell and the form\'s first screen draw', () => {
   draw(element(load(join(root, 'App.js')).default, {}));
   draw(element(load(join(root, 'FormFlow.js')).default, {onScreen: nothing, behind: false}));
+});
+
+test('the opening screen covers the kept lists while they are checked, and the phone\'s page says which version runs', () => {
+  const {default: Connect} = screen('Connect');
+  const connected = {screen: 'connected', number: '', offline: false, telling: false, lists, kept: {}, live: LIVE.live, made: LIVE.made};
+  const covered = draw(element(Connect, {openForm: nothing, start: {view: {...connected, checking: true}}}));
+  has(covered, 'Jobadabra');
+  assert.ok(!draw(element(Connect, {openForm: nothing, start: {view: connected}})).includes('Jobadabra'), 'no cover once checked');
+  has(draw(element(Connect, {openForm: nothing, start: {page: 'phone', view: connected}})), 'Version ');
 });

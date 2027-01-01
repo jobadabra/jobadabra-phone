@@ -1,13 +1,17 @@
 // The first screens of a phone that shows its computer's lists: connect, compare the number, the lists, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
 import {useEffect, useRef, useState} from 'react';
-import {AccessibilityInfo, ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
+import {AccessibilityInfo, ActivityIndicator, Animated, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
+import * as Updates from 'expo-updates';
+import app from '../app.json';
+import {endLine, versionLine} from '../lib/build.mjs';
 import {createConnection} from '../lib/connection.mjs';
 import {ageLine, madeLine} from '../lib/copy.mjs';
 import {SITE} from '../lib/site.mjs';
 import {CodeScanner, mayScan} from '../modules/code-scanner';
 import {keys} from '../modules/phone-keys';
+import {signedUntil} from '../modules/app-build';
 import Home, {Example} from './Home';
 import {Icon} from './icons';
 import {Button, Card, Muted, T, styles} from './parts';
@@ -17,7 +21,7 @@ const tall = {minHeight: 50};
 const Act = ({text, onPress, main}) => <Button text={text} onPress={onPress} kind={main ? 'solid' : 'plain'} style={tall} />;
 
 /** One message in the middle of the screen: a mark, what is so, and what to press. `busy`: the mark is a spinner while the app waits. */
-function Message({icon, title, text, note, busy, back, children}) {
+function Message({icon, title, text, note, busy, back, foot, children}) {
   const c = useTheme();
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: c.bg}}>
@@ -30,8 +34,47 @@ function Message({icon, title, text, note, busy, back, children}) {
         <View style={{gap: 10}}>{children}</View>
         {note ? <Muted style={{marginTop: 20}} accessibilityLiveRegion="polite">{note}</Muted> : null}
       </ScrollView>
+      {foot}
     </SafeAreaView>
   );
+}
+/** Which version runs, and that a build of 7 days ends soon: the form's first screen says the same. */
+function Build() {
+  const ends = endLine(signedUntil());
+  return <View style={{alignItems: 'center', paddingHorizontal: 28, paddingBottom: 10}}>{ends ? <Muted style={{textAlign: 'center', marginBottom: 4}}>{ends}</Muted> : null}<Muted style={{textAlign: 'center', fontSize: 13}}>{versionLine(app.expo.version, Updates)}</Muted></View>;
+}
+const LATE_MS = 5000;   // after this the opening screen says in words what it is doing
+/**
+ * The app's icon in the middle of the screen, its name and a small spinner under it. `still`: Reduce Motion is on, or not yet known (null): no spinner then, the words instead.
+ * A screen reader always hears "Opening…".
+ */
+function Opening({still}) {
+  const c = useTheme(), [late, setLate] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLate(true), LATE_MS); return () => clearTimeout(timer); }, []);
+  return (
+    <View style={{flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center'}} accessible accessibilityLabel="Jobadabra, Opening…">
+      <Image source={require('../assets/icon.png')} style={{width: 88, height: 88, borderRadius: 20}} accessibilityIgnoresInvertColors />
+      <View style={{position: 'absolute', top: '50%', left: 28, right: 28, marginTop: 60, alignItems: 'center', gap: 16}}>
+        <T numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6} style={[styles.h1, {textAlign: 'center'}]}>Jobadabra</T>
+        {still === false ? <ActivityIndicator color={c.muted} /> : null}
+        {still || late ? <Muted style={{fontSize: 17, textAlign: 'center'}}>Opening…</Muted> : null}
+      </View>
+    </View>
+  );
+}
+/** The opening screen over the kept lists while they are checked: whole until the check ends, then it fades into them (with Reduce Motion it just goes). */
+function Cover({up, still}) {
+  const [left, setLeft] = useState(up), fade = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (up) { fade.setValue(1); setLeft(true); return undefined; }
+    if (still !== false) { setLeft(false); return undefined; }
+    const away = Animated.timing(fade, {toValue: 0, duration: 220, useNativeDriver: true});
+    away.start(({finished}) => { if (finished) setLeft(false); });
+    return () => away.stop();
+  }, [up, still, fade]);
+  if (!up && !left) return null;
+  // `up` draws whole at once: the faded value of last time must not show the lists for a frame.
+  return <Animated.View style={[StyleSheet.absoluteFill, {opacity: up ? 1 : fade}]} pointerEvents={up ? 'auto' : 'none'} accessibilityViewIsModal={up}><Opening still={still} /></Animated.View>;
 }
 function Back({onPress}) {
   const c = useTheme();
@@ -97,6 +140,12 @@ export default function Connect({openForm, onLink, start}) {
   const [view, setView] = useState(start?.view || {screen: 'loading', number: '', offline: false, telling: false}), [page, setPage] = useState(start?.page || ''), link = useRef(null), told = useRef(onLink), wake = useRef(null);
   if (!link.current) link.current = createConnection({keys, onChange: setView});
   const at = link.current;
+  const [still, setStill] = useState(null);   // Reduce Motion
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setStill).catch(() => setStill(false));
+    const heard = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => heard.remove();
+  }, []);
   useEffect(() => { told.current = onLink; }, [onLink]);
   useEffect(() => {
     AccessibilityInfo.isScreenReaderEnabled().then(on => at.reader(on)).catch(() => {});
@@ -135,10 +184,10 @@ export default function Connect({openForm, onLink, start}) {
     <Message icon="key" title="Disconnect this phone?" text="Your lists and their key are deleted from this phone now. To see them here again, connect it again.">
       <Act text="Disconnect" main onPress={() => { setPage(''); at.disconnect(); }} /><Act text="Keep it connected" onPress={() => setPage('')} /></Message>);
   if (page === 'phone' && view.screen === 'connected') return (
-    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')} back={() => setPage('')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
+    <Message icon="tick" title="Connected to your computer" text="This iPhone shows the lists from your computer." note={untold || (view.offline ? 'No connection. Trying again…' : '')} back={() => setPage('')} foot={<Build />}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>);
   const again = <Act text="How to connect" main onPress={connect} />, close = <Act text="Close" onPress={leave} />;
   const SCREENS = {
-    loading: () => <Message title="Jobadabra" text="Opening…" busy />,
+    loading: () => <Opening still={still} />,
     locked: () => <Message icon="key" title="Unlock this iPhone" text="Jobadabra can read its key only while the iPhone is unlocked." />,
     start: () => <Message title="Your job search, on this phone" text="Jobadabra runs on your computer. Connect it once, and this phone shows what needs you, your job matches and your applications." note={untold || 'Opening a form from our e-mail? Its link works without connecting.'}>
       <Act text="Connect to your computer" main onPress={connect} /><Act text="Get Jobadabra on your computer" onPress={() => Share.share({url: SITE}).catch(() => {})} /><Act text="See an example" onPress={() => setPage('example')} /></Message>,
@@ -158,8 +207,7 @@ export default function Connect({openForm, onLink, start}) {
       : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   // A moment's cover over the kept lists (lib/connection.mjs `checking`): the screens stay mounted, so the tab and the open job are not lost.
-  if (view.screen === 'connected' && view.checking) return <View style={{flex: 1}}>{SCREENS.connected()}<View style={StyleSheet.absoluteFill}>{SCREENS.loading()}</View></View>;
-  return <View style={{flex: 1}}>{SCREENS[view.screen]()}</View>;
+  return <View style={{flex: 1}}>{SCREENS[view.screen]()}<Cover up={view.screen === 'connected' && !!view.checking} still={still} /></View>;
 }
 function Number({text}) {
   const c = useTheme();
