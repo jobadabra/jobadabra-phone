@@ -54,5 +54,6 @@ test('a screen change comes with pictures, or says why nothing looks different',
   assert.equal(picturesMissing(['screens/Focus.js'], shown), '');
   assert.equal(picturesMissing(['screens/Focus.js'], `${shown}\nThe words "No screenshots" are refused without these.`), '');
   assert.equal(picturesMissing(['App.js'], 'No visible change: a comment only'), '');
+  assert.equal(picturesMissing(['App.js'], '<sub>📷 No visible change: a comment only.</sub>'), '', 'as the layout tool writes it');
   for (const body of ['', 'No screenshots: not looked at on a screen yet.', 'see ![a](https://x/a.png)', '| Area | How |\n|---|---|\n| x | ![a](https://x/a.png) |', `| What changed | Before | After |\n|---|---|---|\n| Focus | a | b |\n\n| Other | x |\n| y | ![a](https://x/a.png) |`]) assert.match(picturesMissing(['screens/Focus.js'], body), /screens\/Focus\.js changed/);
 });
