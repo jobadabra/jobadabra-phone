@@ -33,10 +33,10 @@ export function Pill({text, tone = 'neutral', icon, dot}) {
   );
 }
 /** `kind`: key = a row's one next step (outlined), solid = the screen's own single main action, plain = beside it. */
-export function Button({text, kind = 'key', onPress, off, style}) {
+export function Button({text, kind = 'key', onPress, off, style, label}) {
   const c = useTheme(), look = {key: [c.signalEdge, 'transparent', c.signal], solid: [c.signalSolid, c.signalSolid, c.onSignal], plain: [c.buttonLine, 'transparent', c.ink]}[kind];
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{disabled: !!off}} disabled={off} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled: !!off}} disabled={off} onPress={onPress}
       style={({pressed}) => [styles.button, {borderColor: off ? c.line : look[0], backgroundColor: off ? 'transparent' : look[1]}, (off || pressed) && styles.dim, style]}>
       <T style={[styles.buttonText, {color: off ? c.muted : look[2]}]}>{text}</T>
     </Pressable>

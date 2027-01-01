@@ -1,6 +1,6 @@
 // Focus: what needs the person today, one next step each, then the applications that wait on them, then the new strong matches.
 // In order: what needs the person, Up next, the filled forms, new strong matches. The whole of the first and third is on Applying: their headings go there.
-import {Pressable, ScrollView, View} from 'react-native';
+import {ActionSheetIOS, Alert, Linking, Pressable, ScrollView, View} from 'react-native';
 import {Group} from './Applying';
 import {Board} from './Board';
 import {holds} from '../lib/board.mjs';
@@ -9,6 +9,13 @@ import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {placeLine} from '../lib/lists.mjs';
+
+/** The Mac's ⋯ menu of a row: the posting, then its way out. An entry that asks first is pressed only on its yes. */
+function menuOf(item, done) {
+  const pick = way => (way.ask ? Alert.alert(way.label, way.ask, [{text: 'Cancel', style: 'cancel'}, {text: 'Dismiss', style: 'destructive', onPress: () => done(way.press, item.app)}]) : done(way.press, item.app));
+  const entries = [...(item.posting ? [{label: 'Open posting', run: () => Linking.openURL(item.posting).catch(() => {})}] : []), ...item.ways.map(way => ({label: way.label, run: () => pick(way)}))];
+  ActionSheetIOS.showActionSheetWithOptions({options: [...entries.map(one => one.label), 'Cancel'], cancelButtonIndex: entries.length}, at => entries[at]?.run());
+}
 
 export function Focus({live, made, away, state, fresh, next, needs, ready, matches, does, done, openJob, openRow, openStep, openForm, onSub, onPhone, board, boardMade, press}) {
   const c = useTheme(), off = state === 'offline', mail = live?.mail || [];
@@ -42,7 +49,7 @@ export function Focus({live, made, away, state, fresh, next, needs, ready, match
               <View style={styles.grow}>
                 <Name>{item.title}</Name>{item.lines.map(line => <Muted key={line}>{line}</Muted>)}
                 <View style={styles.does}>{item.pill ? <Pill text={item.pill} tone={item.tone} dot /> : null}<View style={[styles.row, styles.right, {gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end'}]}>
-                  {item.done && done ? <Button text="Done" kind="plain" onPress={() => done(item.done, item.app)} /> : null}{item.button ? <Button text={item.button} off={off && item.does !== 'job'} onPress={() => does(item)} /> : null}</View></View>
+                  {item.ways && done ? <Button text="⋯" label={`More for ${item.title}`} kind="plain" onPress={() => menuOf(item, done)} /> : null}{item.done && done ? <Button text="Done" kind="plain" onPress={() => done(item.done, item.app)} /> : null}{item.button ? <Button text={item.button} off={off && item.does !== 'job'} onPress={() => does(item)} /> : null}</View></View>
               </View>
             </Card>
           ))}
