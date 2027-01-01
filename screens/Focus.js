@@ -15,7 +15,7 @@ import {placeLine} from '../lib/lists.mjs';
 function actOn(item, act, done) {
   const say = notes => done(act.press, item.app, notes);
   if (act.does === 'held') return Alert.prompt('How did it go?', 'What did you learn? Salary, next steps, people, questions asked', [{text: 'Cancel', style: 'cancel'}, {text: 'Save', onPress: notes => say(String(notes || '').trim())}], 'plain-text');
-  if (act.does === 'notheld') return Alert.alert('The interview didn’t happen', 'Cancelled: logged on the job; its stage stays.', [{text: 'Close', style: 'cancel'}, {text: 'Cancelled', style: 'destructive', onPress: () => say()}]);
+  if (act.does === 'notheld') return Alert.alert('The interview didn’t happen', 'Cancelled: logged on the job; its stage stays.\n\nMoved to a new date? Change it on your computer.', [{text: 'Close', style: 'cancel'}, {text: 'Cancelled', style: 'destructive', onPress: () => say()}]);
   if (act.does === 'feedback') {
     const entries = [...(item.mail ? [{label: 'Open email', run: () => Linking.openURL(item.mail).catch(() => {})}] : []), {label: 'I sent the request', run: () => say()}];
     return ActionSheetIOS.showActionSheetWithOptions({title: 'Ask for feedback', options: [...entries.map(one => one.label), 'Close'], cancelButtonIndex: entries.length}, at => entries[at]?.run());

@@ -408,6 +408,16 @@ test('live: the Suggestions rows have the Mac\'s buttons, and each press is writ
   assert.deepEqual(s.sent.map(body => [body.job, body.what, body.notes]).sort(), [['app-1', 'dismiss', undefined], ['app-2', 'interview_held', 'Met the team'], ['app-3', 'details_skipped', undefined],
     ['app-4', 'feedback_request', undefined], ['app-5', 'feedback_skip', undefined], ['app-6', 'withdraw', undefined]]);
 });
+test('live: "Cancelled" after "No" can be undone as a Dismiss can: the row is back and nothing was sent', async () => {
+  const item = {kind: 'happened', app: 'app-2', title: 'Interview with Quarry', company: 'Quarry', line: '', due: '', tone: 'warn', button: '', link: '', job: '', applied: true};
+  const s = livePhone({...ONLINE, '/api/store/focus': {status: 200, ok: true, rev: 'f1', items: [item]}, act: {status: 200, ok: true, rev: 'r2'}});
+  await s.phone.load(); await s.look();
+  s.sent.length = 0;
+  await s.phone.press('interview_cancelled', 'app-2'); await settle();
+  assert.deepEqual([s.phone.view().lists.suggestions.length, s.phone.view().undoing, s.sent.length], [0, 'interview_cancelled', 0], 'gone from the screen, not yet sent');
+  await s.phone.undo(); await settle();
+  assert.deepEqual([s.phone.view().lists.suggestions.map(one => one.title), s.sent.length], [['Interview with Quarry'], 0]);
+});
 test('Done is nothing without the live database or a step that names its application', async () => {
   const s = livePhone({...ONLINE, act: {status: 200, ok: true, rev: 'r2'}});
   await s.phone.load(); await s.look(); s.sent.length = 0;

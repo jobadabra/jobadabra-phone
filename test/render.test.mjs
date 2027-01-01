@@ -143,6 +143,7 @@ test('Suggestions rows ask what the Mac asks: notes after "Yes", a confirm after
   buttons['Yes, it happened'](); assert.deepEqual([prompts[0].title, pressed], ['How did it go?', []]);
   prompts[0].buttons[1].onPress(' Met the team ');
   buttons.No(); assert.equal(pressed.length, 1, 'No asks first');
+  assert.match(alerts[0].text, /\n\nMoved to a new date\? Change it on your computer\.$/, 'someone whose interview moved is not left with only "Cancelled"');
   alerts[0].buttons[1].onPress();
   buttons.Skip();
   buttons['Ask for feedback'](); assert.deepEqual(sheets[0].options.options, ['Open email', 'I sent the request', 'Close']);
