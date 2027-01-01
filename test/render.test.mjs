@@ -6,6 +6,8 @@ import {createRequire} from 'node:module';
 import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {createConnection} from '../lib/connection.mjs';
+import {drawn} from '../lib/copy.mjs';
 import {JOBS, LIVE, NEXT, SAVED, STEPS} from '../lib/example.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -13,15 +15,18 @@ const babel = createRequire(import.meta.url)('@babel/core');
 const libs = Object.fromEntries(await Promise.all(readdirSync(join(root, 'lib')).map(async name => [name, await import(`../lib/${name}`)])));
 
 const element = (type, props) => { assert.ok(type, 'a component that does not exist is drawn'); return {type, props}; };
-const nothing = () => {}, stub = new Proxy(function () {}, {get: (_, key) => (key === 'then' ? undefined : stub), apply: () => stub});
+const nothing = () => {}, stub = new Proxy(function () {}, {get: (_, key) => (key === 'then' ? undefined : key === Symbol.toPrimitive ? () => '' : stub), apply: () => stub});
 const react = {useState: first => [typeof first === 'function' ? first() : first, nothing], useEffect: nothing, useRef: current => ({current}), useMemo: make => make(), useCallback: run => run};
 const native = new Proxy({
   StyleSheet: {create: styles => styles, hairlineWidth: 1, absoluteFill: {}}, useColorScheme: () => 'dark', PanResponder: {create: () => ({panHandlers: {}})},
 }, {get: (own, name) => (name in own ? own[name] : /^(View|Text|Pressable|ScrollView|TextInput|Image|ActivityIndicator)$/.test(name) ? name : stub)});
 const OUTSIDE = {
   react, 'react/jsx-runtime': {jsx: element, jsxs: element, Fragment: 'Fragment'}, 'react-native': native,
-  'react-native-safe-area-context': {SafeAreaView: 'SafeAreaView'}, 'expo-status-bar': {StatusBar: 'StatusBar'},
+  'react-native-safe-area-context': {SafeAreaView: 'SafeAreaView', SafeAreaProvider: 'SafeAreaProvider'}, 'expo-status-bar': {StatusBar: 'StatusBar'},
   '../modules/code-scanner': {CodeScanner: 'CodeScanner', mayScan: async () => true}, '../modules/phone-keys': {keys: {}},
+  './modules/app-build': {signedUntil: () => null}, './modules/mobile-socket': {openSocket: async () => stub},
+  'expo-keep-awake': stub, 'expo-clipboard': stub, 'expo-linking': stub, 'expo-updates': {}, 'react-native-webview': {WebView: 'WebView'},
+  './app.json': JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')),
 };
 const loaded = new Map();
 function load(path) {
@@ -33,7 +38,7 @@ function load(path) {
   const need = name => {
     if (OUTSIDE[name]) return OUTSIDE[name];
     if (name.endsWith('.png')) return 1;
-    if (name.startsWith('../lib/')) return libs[name.slice(7)];
+    if (/^\.\.?\/lib\//.test(name)) return libs[name.split('lib/')[1]];
     return load(join(dirname(path), `${name}.js`));
   };
   new Function('exports', 'require', code)(exports, need);
@@ -102,4 +107,35 @@ test('a heading that shares its row may shrink, so it wraps instead of running o
   for (const tab of ['Focus', 'Jobs', 'Applying']) draw(element(Home, {...long, start: {tab}}));
   for (const job of jobs) draw(element(Home, {...long, start: {tab: 'Jobs', job}}));
   assert.deepEqual([...tight], []);
+});
+
+// Why (owner, 1 January 2027): an update may go out before the app was started on a Mac, and one that throws after the first screen is not undone by itself.
+test('lists with nothing in them draw on every tab', () => {
+  const {default: Home} = screen('Home');
+  const none = drawn({version: 1, made: LIVE.made, focus: [], jobs: [], applying: []});
+  for (const tab of ['Focus', 'Jobs', 'Applying']) draw(element(Home, {...full, lists: none, live: null, away: null, state: 'list', start: {tab}}));
+});
+test('a computer\'s row with no title, no place and no score draws, on every tab and in every step', () => {
+  const {default: Home} = screen('Home');
+  const row = (id, step) => ({id, role: '', company: 'Quarry', place: '', fit: null, step, section: '', mark: '', sent: '', form: ''});
+  const bare = drawn({version: 1, made: LIVE.made, focus: [{kind: '', title: '', company: '', line: '', due: '', tone: '', button: '', link: '', job: ''}],
+    jobs: [{id: 'j', role: '', company: '', place: '', mode: '', fit: null, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: ''}],
+    applying: ['filling', 'needs', 'ready', 'sent'].map((step, n) => row(`a${n}`, step))});
+  for (const tab of ['Focus', 'Jobs', 'Applying']) draw(element(Home, {...full, lists: bare, state: 'list', start: {tab}}));
+  for (const step of ['filling', 'needs', 'ready', 'sent']) draw(element(Home, {...full, lists: bare, state: 'list', start: {tab: 'Applying', step}}));
+  draw(element(Home, {...full, lists: bare, state: 'list', start: {tab: 'Jobs', job: bare.jobs[0]}}));
+});
+test('a locked copy that cannot be opened leaves a screen that draws', async () => {
+  const saved = JSON.stringify({now: {id: 'p', name: 'n', token: 't', key: 'k', n: 1}, next: null, leaving: []});
+  const keys = {load: async () => saved, save: async () => {}, kept: async () => JSON.stringify({n: 1, key: 'k', copy: 'AAAA'}),
+    openCopy: async () => { throw new Error('cannot be opened'); }, sha256: () => new Uint8Array(32), hmac: () => new Uint8Array(32), random: n => new Uint8Array(n)};
+  const phone = createConnection({keys, call: async () => ({status: 0})});
+  await phone.load();
+  assert.deepEqual([phone.view().screen, phone.view().lists], ['connected', null]);
+  const {default: Connect} = screen('Connect');
+  draw(element(Connect, {openForm: nothing, start: {view: phone.view()}}));
+});
+test('the app\'s shell and the form\'s first screen draw', () => {
+  draw(element(load(join(root, 'App.js')).default, {}));
+  draw(element(load(join(root, 'FormFlow.js')).default, {onScreen: nothing, behind: false}));
 });
