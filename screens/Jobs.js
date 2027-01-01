@@ -7,6 +7,7 @@ import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
 import {fromEdge, goesBack} from '../lib/swipe.mjs';
 import {found, modeSaid, placeLine} from '../lib/lists.mjs';
+import {blocksOf} from '../lib/posting.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
@@ -97,6 +98,13 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
   );
 }
 
+/** The posting's headings, lists and bold, as words only (lib/posting.mjs). */
+const Posting = ({text}) => { const c = useTheme(); return <View style={{gap: 8, marginTop: 6}}>{blocksOf(text).map((block, n) => {
+  const ink = {lineHeight: 22, color: block.kind === 'head' ? c.ink : c.ink2};   // a span sets its own colour, so it is given again
+  const words = <T accessibilityRole={block.kind === 'head' ? 'header' : undefined} style={[ink, block.kind === 'head' && styles.strong, block.kind === 'item' && styles.grow]}>{block.spans.map((span, i) => <T key={i} style={[ink, span.bold && styles.strong]}>{span.text}</T>)}</T>;
+  return block.kind === 'item' ? <View key={n} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><T style={{lineHeight: 22, color: c.muted}}>•</T>{words}</View> : <View key={n}>{words}</View>;
+})}</View>; };
+
 const List = ({title, icon, tone, lines}) => { const c = useTheme(); return lines.length ? (
   <Card><T style={styles.h3} accessibilityRole="header">{title}</T><View style={{gap: 8, marginTop: 8}}>{lines.map((line, n) => <View key={`${n} ${line}`} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><Icon name={icon} color={c[tone]} size={18} style={{marginTop: 1}} /><T style={styles.grow}>{line}</T></View>)}</View></Card>) : null; };
 
@@ -118,7 +126,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
         {job.why ? <Card><T style={{lineHeight: 22, color: c.ink2}}>{job.why}</T></Card> : null}
         {job.does?.length ? <Card><T style={styles.h3} accessibilityRole="header">What the role involves</T><View style={{gap: 6, marginTop: 8}}>{job.does.map((line, n) => <T key={`${n} ${line}`} style={{color: c.ink2}}>{line}</T>)}</View></Card> : null}
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
-        {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{lineHeight: 22, color: c.ink2, marginTop: 6}}>{job.about}</T></Card> : null}
+        {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><Posting text={job.about} /></Card> : null}
       </ScrollView>
       {job.waiting || job.refused || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
         {job.refused ? <Muted style={{textAlign: 'center'}}>{job.refused}</Muted> : null}

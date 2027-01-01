@@ -195,3 +195,9 @@ test('a job with a reason and nothing else does not open empty', () => {
   const {Job} = screen('Jobs');
   has(draw(element(Job, {job: drawnJob, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing})), 'Strong match for platform engineering');
 });
+
+test('"About the job" shows headings and lists without their marks', () => {
+  const {Job} = screen('Jobs');
+  const page = draw(element(Job, {job: {...lists.jobs[0], about: '## About Example\n- Run **clusters**'}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing}));
+  has(page, 'About Example'); has(page, 'clusters'); assert.ok(!JSON.stringify(page).includes('##'));
+});
