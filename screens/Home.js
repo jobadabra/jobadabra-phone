@@ -21,14 +21,14 @@ const NOTHING = {next: [], jobs: [], steps: NO_STEPS, saved: [], dismissed: []};
  */
 export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, start = {}}) {
   const c = useTheme();
-  const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false);
+  const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
   const {next, jobs, steps, saved, dismissed, kept = {}} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
   const web = link => Linking.openURL(link).catch(() => {});
   const common = {state, fresh, onSub, onPhone, openForm, openJob: setOpen};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? setOpen(item.job) : web(item.does));
   const screens = {
     Focus: () => <Focus {...common} next={next} matches={strong(jobs, {saved, dismissed})} does={does} live={live} made={made} away={away} />,
-    Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, save}} dismiss={left} live={live} made={made} openLink={web} />,
+    Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, query, setQuery, save}} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={row => setOpen(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []})} />,
   };
   return (

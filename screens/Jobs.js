@@ -1,11 +1,12 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
 import {useRef, useState} from 'react';
-import {PanResponder, Pressable, ScrollView, View} from 'react-native';
+import {PanResponder, Pressable, ScrollView, TextInput, View} from 'react-native';
 import {Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {WAITING} from '../lib/copy.mjs';
 import {fromEdge, goesBack} from '../lib/swipe.mjs';
+import {found} from '../lib/lists.mjs';
 
 // The computer left the job as it was: something is prepared or started there.
 const KEPT = {unsave: 'Still saved: you have started this application on your computer.', dismiss: 'Not dismissed: you have started this application on your computer.'};
@@ -24,6 +25,13 @@ function Tabs({only, setOnly}) {
   );
 }
 
+/** Narrows the list as it is typed. The cross that empties it is the iPhone's own. */
+function Search({query, setQuery}) {
+  const c = useTheme();
+  return <TextInput value={query} onChangeText={setQuery} placeholder="Search title, company or place" accessibilityLabel="Search title, company or place" placeholderTextColor={c.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="always"
+    style={{borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, borderRadius: 12, paddingHorizontal: 14, minHeight: 44, fontSize: 16, color: c.ink}} />;
+}
+
 /** A job Always on found while the computer has not seen it: to read, not yet to save or dismiss. */
 function LiveCard({job, open}) {
   return (
@@ -37,21 +45,24 @@ function LiveCard({job, open}) {
   );
 }
 
-export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, save, dismiss, openJob, onSub, onPhone}) {
+export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}, only, setOnly, query, setQuery, save, dismiss, openJob, onSub, onPhone}) {
   const c = useTheme(), tabs = <Tabs only={only} setOnly={setOnly} />;
   const above = <View style={{paddingHorizontal: 16, paddingBottom: 12}}>{tabs}</View>;
-  const found = only ? [] : live?.jobs || [];
+  const beside = only ? [] : live?.jobs || [];
+  const live_ = found(beside, query), list = found(jobs, query);
   return (
     <View style={styles.grow}>
       <Head title="Job matches" sub={fresh} busy={state === 'loading'} onSub={onSub} onPhone={onPhone} />
-      {state === 'loading' ? <>{above}<Loading height={150} /></> : !jobs.length && !found.length && state !== 'offline' ? <>{above}<Empty icon={only ? 'bookmark' : 'briefcase'} title={only ? 'No saved jobs yet.' : 'No new matches yet.'} /></> : (
-        <ScrollView contentContainerStyle={styles.list}>
+      {state === 'loading' ? <>{above}<Loading height={150} /></> : !jobs.length && !beside.length && state !== 'offline' ? <>{above}<Empty icon={only ? 'bookmark' : 'briefcase'} title={only ? 'No saved jobs yet.' : 'No new matches yet.'} /></> : (
+        <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {state === 'offline' ? <Offline /> : null}{tabs}
-          {found.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
-          {found.map(job => <LiveCard key={job.id} job={job} open={openLink} />)}
-          {found.length && jobs.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
+          {jobs.length || beside.length ? <Search query={query} setQuery={setQuery} /> : null}
+          {query.trim() && !list.length && !live_.length && (jobs.length || beside.length) ? <Muted style={{textAlign: 'center', marginTop: 24}}>No job matches that.</Muted> : null}
+          {live_.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
+          {live_.map(job => <LiveCard key={job.id} job={job} open={openLink} />)}
+          {live_.length && list.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
           {/* accessible={false}: a pressable reads as one item and hides its buttons from VoiceOver. The words open the job; Dismiss and Save stay their own. */}
-          {jobs.map(job => (
+          {list.map(job => (
             <Pressable key={job.id} accessible={false} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
               <Card style={{paddingBottom: 10}}>
                 <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>

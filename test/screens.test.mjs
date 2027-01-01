@@ -58,7 +58,7 @@ test('every icon a screen asks for is there in the three sizes', () => {
   for (const [, name] of read('screens/icons.js').matchAll(/icons\/([\w-]+)\.png/g)) for (const size of ['', '@2x', '@3x']) assert.ok(files.has(`${name}${size}.png`), name + size);
 });
 test('VoiceOver can reach Save and Dismiss on a job card: the card is not one item', () => {
-  const card = read('screens/Jobs.js').split('{jobs.map(job => (')[1].split('</Pressable>))}')[0];
+  const card = read('screens/Jobs.js').split('{list.map(job => (')[1].split('</Pressable>))}')[0];
   assert.match(card, /<Pressable key=\{job\.id\} accessible=\{false\} /);
   const [words, buttons] = card.split('<IconButton icon="close"');
   assert.match(words, /<View accessible accessibilityRole="button" onAccessibilityTap=\{\(\) => openJob\(job\)\}>/);
@@ -88,4 +88,12 @@ test('the search also reads the letters that are not a letter with an accent', (
   assert.deepEqual(ids('STRAẞE'), ['a']);
   assert.deepEqual(ids('laerer soeur aero'), ['b']);
   assert.deepEqual(ids('ørsted'), ['a']);
+});
+test('the job list has a search field over both of its sources, and says so when nothing matches', () => {
+  const home = read('screens/Home.js'), jobs = read('screens/Jobs.js');
+  assert.match(home, /\[query, setQuery\] = useState\(''\)/, 'held above the list and the opened job, so it stays');
+  assert.match(jobs, /placeholder="Search title, company or place" accessibilityLabel="Search title, company or place"/);
+  assert.match(jobs, /const live_ = found\(beside, query\), list = found\(jobs, query\);/);
+  assert.match(jobs, /No job matches that\./);
+  assert.match(jobs, /keyboardShouldPersistTaps="handled"/, 'a job opens with one press while the keyboard is up');
 });
