@@ -1,6 +1,6 @@
 // The first screens of a phone that shows its computer's lists: connect, compare the number, the lists, disconnect, and the example. What is true is lib/connection.mjs's to say; this file only shows it.
 import {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
+import {AccessibilityInfo, ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
@@ -98,6 +98,11 @@ export default function Connect({openForm, onLink, start}) {
   if (!link.current) link.current = createConnection({keys, onChange: setView});
   const at = link.current;
   useEffect(() => { told.current = onLink; }, [onLink]);
+  useEffect(() => {
+    AccessibilityInfo.isScreenReaderEnabled().then(on => at.reader(on)).catch(() => {});
+    const heard = AccessibilityInfo.addEventListener('screenReaderChanged', on => at.reader(on));
+    return () => heard.remove();
+  }, [at]);
   // Runs once: the link the app was opened with stays the same for the app's whole life, and its code works once.
   useEffect(() => {
     const take = url => { if (at.take(url)) { setPage(''); told.current?.(); } };
@@ -149,7 +154,7 @@ export default function Connect({openForm, onLink, start}) {
     stopped: () => <Message icon="key" title="This phone was disconnected" text="It was disconnected on your computer. Your lists are no longer on this phone.">{again}{close}</Message>,
     'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
     // Nothing is said about the person's jobs before the first copy opened: no lists is not the same as empty lists.
-    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={ageLine(view)} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} apply={id => at.press('apply', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
+    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={ageLine(view)} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} undo={view.undo} onUndo={() => at.undo()} apply={id => at.press('apply', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
       : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   // A moment's cover over the kept lists (lib/connection.mjs `checking`): the screens stay mounted, so the tab and the open job are not lost.
