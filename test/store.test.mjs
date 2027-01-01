@@ -457,3 +457,25 @@ test('a Done stays off the board after a later press on the same job', () => {
   const lists = {applying: [], jobs: [], focus: [], board: {yourMove: {total: 1, items: [{id: 'a', app: 'app-1', title: 'Reply to Quarry', kind: 'reply'}]}, waiting: {items: []}, suggestions: {items: []}}};
   assert.deepEqual(drawn(lists, [{id: '1', what: 'replied', job: 'app-1', at: 1, sent: true}, {id: '2', what: 'interview_cancelled', job: 'app-1', at: 2}], 3).board.yourMove.items, []);
 });
+
+// The site's own example of its answer (jobadabra-web test/fixtures/phone-focus-answer.json): made-up jobs.
+const BOARD = {status: 200, ok: true, rev: 'f2', ...JSON.parse(readFileSync(new URL('./fixtures/focus-answer.json', import.meta.url), 'utf8'))};
+test('live: the board comes with Focus, its rows keep the presses of the same step, and a pressed one leaves', async () => {
+  const s = livePhone({...ONLINE, '/api/store/focus': BOARD});
+  await s.phone.load(); await s.look();
+  const {board} = s.phone.view().lists;
+  assert.deepEqual([board.yourMove.total, board.waiting.total, board.suggestions.total], [2, 1, 3]);
+  assert.deepEqual(board.yourMove.items.map(item => [item.title, item.done, item.buttons.map(button => button.text)]),
+    [['Reply to Quarry Labs', 'replied', ['Open email', 'Open job']], ['Follow up with Alpine Data', 'followed_up', ['Open email', 'Open job']]]);
+  await s.phone.press('replied', 'a'); await s.look();
+  const after = s.phone.view().lists.board;
+  assert.deepEqual(after.yourMove.items.map(item => item.app), ['b']);
+});
+test('live: a site that sends no board keeps the view of before, also after it sent one', async () => {
+  const s = livePhone({...ONLINE, '/api/store/focus': BOARD});
+  await s.phone.load(); await s.look();
+  s.answers['/api/store/focus'] = FOCUS;
+  s.now += 20_000; await s.look();
+  const lists = s.phone.view().lists;
+  assert.deepEqual([lists.board, lists.next.map(step => step.title)], [undefined, ['Reply to Quarry']]);
+});
