@@ -1,5 +1,6 @@
 // Guard: release — without it a screen that names something it was never given passes every test and crashes on the phone.
 // Every screen's real code is run and every drawn button is pressed. React Native is stood in for, so this says nothing about how a screen looks.
+import {boardOf} from '../lib/board.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -200,4 +201,13 @@ test('"About the job" shows headings and lists without their marks', () => {
   const {Job} = screen('Jobs');
   const page = draw(element(Job, {job: {...lists.jobs[0], about: '## About Example\n- Run **clusters**'}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing}));
   has(page, 'About Example'); has(page, 'clusters'); assert.ok(!JSON.stringify(page).includes('##'));
+});
+
+test('Focus draws the computer\'s board: both tabs with their counts, three suggestions, then all of them', () => {
+  const {default: Home} = screen('Home');
+  const item = n => ({id: `s${n}`, kind: 'nudge', title: `Suggestion ${n}`, lines: [], buttons: n ? [] : [{does: 'mac', text: 'Add details'}]});
+  const board = boardOf({yourMove: {total: 0, items: []}, waiting: {total: 3, items: [{...item(9), title: 'Platform Engineer'}]}, suggestions: {total: 15, items: [0, 1, 2, 3].map(item)}});
+  const page = draw(element(Home, {...full, lists: {...lists, board}, start: {tab: 'Focus'}}));
+  for (const said of ['Your move (0)', 'Waiting on them (3)', 'Suggestions', '3 of 15', 'Suggestion 2', 'Show all 4', 'Finish this on your computer']) has(page, said);
+  assert.ok(!page.join(' ').includes('Suggestion 3') && !page.join(' ').includes('Add details'));
 });

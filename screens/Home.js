@@ -34,7 +34,7 @@ function Undo({said, onPress}) {
 export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
-  const {next, jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
+  const {board, next, jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
   const web = link => Linking.openURL(link).catch(() => {});
   // The list with the search field stays mounted under the job, so its keyboard would stay over the job too.
   const openJob = job => { Keyboard.dismiss(); setOpen(job); };
@@ -42,8 +42,14 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   const openRow = row => openJob({...(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []}), note: row.note});
   const common = {state, fresh, onSub, onPhone, openForm, openJob};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? openJob(item.job) : web(item.does));
+  // A board button: a posting this phone lists opens here, any other address in the browser; Done is the person's own press.
+  const press = (item, button) => {
+    if (button.does === 'done') return done?.(button.what, item.app);
+    const job = button.does === 'job' && jobs.find(one => one.link === button.link);
+    return job ? openJob(job) : web(button.link);
+  };
   const screens = {
-    Focus: () => <Focus {...common} done={done} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
+    Focus: () => <Focus {...common} board={board} press={press} done={done} next={next} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
     Jobs: () => <Jobs {...common} fresh={state === 'loading' ? 'Loading your jobs…' : fresh} jobs={shown(jobs, {saved, dismissed, only})} {...{saved, kept, only, setOnly, query, setQuery, save}} unseen={unseen} looked={looked} dismiss={left} live={live} made={made} openLink={web} />,
     Applying: () => <Applying {...common} away={away} {...{steps, step, setStep}} openJob={openRow} />,
   };
