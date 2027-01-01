@@ -1,7 +1,7 @@
 // Guard: honesty — without it the phone could draw a list wrongly: an old day as today, a button that opens something else than a web page, or a job under the wrong step (lib/copy.mjs). Every name is made up.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {answered, dayOf, drawn, awayOf, freshLine, listsOf, liveOf, isLive, pressed, recentDay} from '../lib/copy.mjs';
+import {REFUSED, answered, dayOf, drawn, awayOf, freshLine, listsOf, liveOf, isLive, pressed, recentDay} from '../lib/copy.mjs';
 
 const NOW = new Date(2026, 11, 24, 15, 0).getTime(), at = (day, hour, minute) => new Date(2026, 11, day, hour, minute).toISOString();
 const job = (id, more = {}) => ({id, role: 'Office Assistant', company: 'Practice Co', place: 'Bern', mode: '', fit: null, reason: '', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false, ...more});
@@ -95,23 +95,36 @@ test('Apply is offered only by a computer that takes the press, and only for a j
   assert.deepEqual(drawn(lists({jobs}), [], NOW).jobs.map(job => job.canApply), [false, false]);
   assert.deepEqual(drawn(lists({jobs, apply: 1, applying: [app('1')]}), [], NOW).jobs.map(job => job.canApply), [true, false]);
 });
-test('an asked job waits for the computer, in Filling and on its page, until the computer has taken the press', () => {
+test('an asked job waits for the computer, in Filling and on its page', () => {
   const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
   const shown = drawn(lists({jobs, apply: 1}), [press], NOW);
   assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling[0].rows.map(row => [row.job, row.mark[1], row.waiting]), shown.saved, shown.dismissed], [true, false, [['a', 'Waiting for your computer', true]], [], []]);
-  assert.equal(answered([press], lists({jobs, took: ['p1']}), NOW).presses.length, 0);
 });
-test('Save or Dismiss pressed after Apply does not take the asking back before it left', () => {
+test('a taken asking keeps the button away until Applying has the job', () => {
+  const jobs = [{id: 'a', role: 'Office Assistant', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const taken = answered([press], lists({jobs, apply: 1, took: ['p1']}), NOW).presses;
+  assert.deepEqual(taken.map(one => [one.taken, one.no]), [[true, '']]);
+  assert.deepEqual([drawn(lists({jobs, apply: 1}), taken, NOW + 4 * 86400_000).jobs[0]].map(job => [job.waiting, job.canApply]), [[true, false]]);
+  assert.equal(answered(taken, lists({jobs, applying: [app('1')]}), NOW).presses.length, 0);
+});
+test('a refusal is said, and Apply comes back only where the person can put it right', () => {
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], press = {id: 'p1', what: 'apply', job: 'a', at: NOW};
+  const after = no => { const left = answered([press], lists({jobs, took: ['p1'], refused: {p1: no}}), NOW).presses; return drawn(lists({jobs, apply: 1}), left, NOW).jobs[0]; };
+  assert.deepEqual([after('sent').refused, after('sent').canApply, after('sent').waiting], ['You already applied to this job.', false, false]);
+  assert.deepEqual([after('setup').canApply, after('unheard of').refused], [true, REFUSED.other]);
+  const old = drawn(lists({jobs, apply: 1}), [press], NOW + 4 * 86400_000).jobs[0];
+  assert.deepEqual([old.refused, old.canApply, old.waiting], [REFUSED.old, true, false]);
+});
+test('Dismiss after Apply takes it back, and both go to the computer in order', () => {
+  const apply = {id: '1', what: 'apply', job: 'a', at: NOW}, dismiss = {id: '2', what: 'dismiss', job: 'a', at: NOW};
+  assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['apply', 'dismiss']);
+  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], shown = drawn(lists({jobs, apply: 1}), [apply, dismiss], NOW);
+  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].refused, shown.steps.filling], [false, '', []]);
+});
+test('Save pressed after Apply does not take the asking back', () => {
   const apply = {id: '1', what: 'apply', job: 'a'}, save = {id: '2', what: 'save', job: 'a'};
   assert.deepEqual(pressed([apply], save).map(one => one.what), ['apply', 'save']);
   assert.deepEqual(pressed([save], {id: '3', what: 'unsave', job: 'a'}).map(one => one.what), ['unsave']);
-});
-
-test('Dismiss takes back an asking that has not left, and a dismissed job waits for nothing', () => {
-  const apply = {id: '1', what: 'apply', job: 'a', at: NOW}, dismiss = {id: '2', what: 'dismiss', job: 'a', at: NOW};
-  assert.deepEqual(pressed([apply], dismiss).map(one => one.what), ['dismiss']);
-  const jobs = [{id: 'a', role: 'Clerk', company: 'Practice Co', place: 'Bern'}], shown = drawn(lists({jobs, apply: 1}), [{...apply, sent: true}, dismiss], NOW);
-  assert.deepEqual([shown.jobs[0].waiting, shown.jobs[0].canApply, shown.steps.filling], [false, false, []]);
 });
 test('Apply is not offered where an application has the same title and company, whichever posting it is', () => {
   const job = (id, place) => ({id, role: 'Office Assistant', company: 'Practice Co', place});

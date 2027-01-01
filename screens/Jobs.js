@@ -88,12 +88,13 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
         {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{lineHeight: 22, color: c.ink2, marginTop: 6}}>{job.about}</T></Card> : null}
       </ScrollView>
-      {job.waiting || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
+      {job.waiting || job.refused || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
+        {job.refused ? <Muted style={{textAlign: 'center'}}>{job.refused}</Muted> : null}
         {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted>{WAITING}</Muted></View>
-          : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="key" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
+          : !(decide && apply && job.canApply) ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="key" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
             : <Button text="Apply" kind="key" onPress={() => setAsking(true)} />}
       </View> : null}
-      <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: job.waiting || (decide && apply && job.canApply) ? 0 : 1, borderTopColor: c.line}}>
+      <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: job.waiting || job.refused || (decide && apply && job.canApply) ? 0 : 1, borderTopColor: c.line}}>
         {decide ? <><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'solid'} style={styles.grow} onPress={() => save(job.id)} />{openPosting ? <IconButton icon="external" label="Open posting" size={48} onPress={openPosting} /> : null}</>
           : openPosting ? <Button text="Open posting" style={styles.grow} onPress={openPosting} /> : null}
       </View>
