@@ -174,5 +174,6 @@ test('only a job that is remote everywhere is said as remote, and the mode is le
   assert.equal(placeLine('Remote (Austria); Berlin, Germany'), 'Austria +1');
   assert.equal(placeLine('Berlin, Germany; Remote (Austria)'), 'Berlin +1');
   assert.equal(placeLine('Remote (Austria); Remote (Spain)'), 'Remote · Austria +1');
+  assert.deepEqual([placeLine('Remote (Austria); Remote'), placeLine('Remote; Remote'), placeLine('Remote; Berlin, Germany')], ['Remote · Austria', 'Remote', 'Remote +1']);
   assert.deepEqual([modeSaid('Remote · Austria +1', 'Remote'), modeSaid('Remote', 'Remote'), modeSaid('remote · Europe', 'Remote'), modeSaid('Remote Valley, CA', 'Remote'), modeSaid('Austria +1', 'Remote')], [true, true, true, false, false]);
 });
