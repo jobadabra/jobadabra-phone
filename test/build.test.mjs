@@ -65,3 +65,12 @@ test('the store build takes no unsigned update and holds nothing that lends mobi
   for (const flow of ['testflight.yml', 'ci.yml']) assert.match(read(`.github/workflows/${flow}`), /sh tools\/store-strip\.sh/);
   assert.ok(!/EXPO_PUBLIC_STORE|store-strip/.test(read('tools/phone.sh') + read('.github/workflows/phone-updates.yml')));
 });
+test('the simulator boots while the app builds, and the start check still waits for it and runs whatever the early boot did', () => {
+  const start = read('.github/workflows/ci.yml').split('\n  start:\n')[1];
+  assert.ok(start.indexOf('xcrun simctl boot "$phone"') < start.indexOf('npm ci'), 'asked to boot before anything is built');
+  assert.match(start, /nohup xcrun simctl boot "\$phone" >[^\n]+ 2>&1 &\n/);
+  const check = start.split('- name: The app starts and is still running after 20 seconds\n')[1].split('- if: always()')[0];
+  assert.match(check, /xcrun simctl bootstatus "\$PHONE" -b >\/dev\/null\n/, '-b boots it if the early boot did not, and a failure turns the job red');
+  assert.match(check, /kill -0 "\$pid"/);
+  assert.ok(!/continue-on-error|\n {8}if:|\|\| true/.test(check), 'never skipped, never forgiven');
+});

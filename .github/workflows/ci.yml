@@ -72,6 +72,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # Booting takes minutes on these machines, so it runs beside the build. The start check below waits for it, and boots it itself if this did not.
+      - name: Ask a simulator to boot while the app builds
+        run: |
+          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          nohup xcrun simctl boot "$phone" > "$RUNNER_TEMP/boot.log" 2>&1 &
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: npm ci --no-audit --no-fund
@@ -87,11 +93,10 @@ jobs:
           grep -q 'BUILD SUCCEEDED' "$RUNNER_TEMP/sim.log"
       - name: The app starts and is still running after 20 seconds
         run: |
-          phone="$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))] | last | .udid')"
-          xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b >/dev/null
-          xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Release-iphonesimulator/Jobadabra.app"
-          pid="$(xcrun simctl launch "$phone" top.jobadabra.phone | awk '{print $NF}')"; echo "started as $pid"
-          sleep 20; xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/start.png"
+          xcrun simctl bootstatus "$PHONE" -b >/dev/null
+          xcrun simctl install "$PHONE" "$RUNNER_TEMP/sim/Build/Products/Release-iphonesimulator/Jobadabra.app"
+          pid="$(xcrun simctl launch "$PHONE" top.jobadabra.phone | awk '{print $NF}')"; echo "started as $pid"
+          sleep 20; xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/start.png"
           kill -0 "$pid"
       - if: always()
         uses: actions/upload-artifact@v4
