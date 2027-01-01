@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
 import {JOBS, SAVED, STEPS} from '../lib/example.mjs';
 import {afterAsking, canLeave, formInFront} from '../lib/front.mjs';
-import {countOf, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
+import {countOf, found, logoOf, shown, strong, toggled} from '../lib/lists.mjs';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -58,7 +58,7 @@ test('every icon a screen asks for is there in the three sizes', () => {
   for (const [, name] of read('screens/icons.js').matchAll(/icons\/([\w-]+)\.png/g)) for (const size of ['', '@2x', '@3x']) assert.ok(files.has(`${name}${size}.png`), name + size);
 });
 test('VoiceOver can reach Save and Dismiss on a job card: the card is not one item', () => {
-  const card = read('screens/Jobs.js').split('{jobs.map(job => (')[1].split('</Pressable>))}')[0];
+  const card = read('screens/Jobs.js').split('{list.map(job => (')[1].split('</Pressable>))}')[0];
   assert.match(card, /<Pressable key=\{job\.id\} accessible=\{false\} /);
   const [words, buttons] = card.split('<IconButton icon="close"');
   assert.match(words, /<View accessible accessibilityRole="button" onAccessibilityTap=\{\(\) => openJob\(job\)\}>/);
@@ -69,4 +69,42 @@ test('Back from a job returns to the same place in the list: the list stays on t
   const home = read('screens/Home.js');
   assert.match(home, /<View style=\{\[styles\.grow, open && \{display: 'none'\}\]\}>\{screens\[tab\]\(\)\}<\/View>/);
   assert.match(home, /\{open \? <Job [^\n]*\/> : null\}/);
+});
+test('the search ignores capitals and accents, and looks at title, company and place', () => {
+  const jobs = [{id: 'a', title: 'Réceptionniste', company: 'Northwind', place: 'Zürich'}, {id: 'b', title: 'Accounts Clerk', company: 'Café Lumière', place: 'Genève'}, {id: 'c', title: 'Driver', company: 'Quarry', place: ''}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual(ids('zurich'), ['a']);
+  assert.deepEqual(ids('ZÜRICH'), ['a']);
+  assert.deepEqual(ids('receptio'), ['a']);
+  assert.deepEqual(ids('cafe lumiere'), ['b']);
+  assert.deepEqual(ids('clerk geneve'), ['b'], 'every word, wherever it stands');
+  assert.deepEqual(ids('   '), ['a', 'b', 'c']);
+  assert.deepEqual(ids('nurse'), []);
+});
+test('the search also reads the letters that are not a letter with an accent', () => {
+  const jobs = [{id: 'a', title: 'Straßenwärter', company: 'Ørsted', place: 'Łódź'}, {id: 'b', title: 'Lærer', company: 'Sœur', place: 'ÆRØ'}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual(ids('strassenwarter orsted lodz'), ['a']);
+  assert.deepEqual(ids('STRAẞE'), ['a']);
+  assert.deepEqual(ids('laerer soeur aero'), ['b']);
+  assert.deepEqual(ids('ørsted'), ['a']);
+});
+test('the job list has a search field over both of its sources, and says so when nothing matches', () => {
+  const home = read('screens/Home.js'), jobs = read('screens/Jobs.js');
+  assert.match(home, /\[query, setQuery\] = useState\(''\)/, 'held above the list and the opened job, so it stays');
+  assert.match(jobs, /placeholder="Search title, company or place" accessibilityLabel="Search title, company or place"/);
+  assert.match(jobs, /const live_ = found\(beside, query\), list = found\(jobs, query\);/);
+  assert.match(jobs, /No job matches that\./);
+  assert.match(jobs, /keyboardShouldPersistTaps="handled"/, 'a job opens with one press while the keyboard is up');
+});
+test('opening a job puts the keyboard away: the list with the search field stays underneath', () => {
+  const home = read('screens/Home.js');
+  assert.match(home, /const openJob = job => \{ Keyboard\.dismiss\(\); setOpen\(job\); \};/);
+  assert.ok(!/openJob: setOpen|setOpen\(jobs\.find|setOpen\(item\.job\)/.test(home), 'every way into a job goes through it');
+});
+test('a job with a field missing does not match the word for nothing', () => {
+  const jobs = [{id: 'a', title: 'Clerk', company: 'Quarry'}, {id: 'b', title: 'Driver', company: null, place: undefined}];
+  const ids = query => found(jobs, query).map(job => job.id);
+  assert.deepEqual([ids('undef'), ids('null'), ids('un')], [[], [], []]);
+  assert.deepEqual([ids('clerk quarry'), ids('driver')], [['a'], ['b']]);
 });
