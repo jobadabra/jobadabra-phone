@@ -47,12 +47,15 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
           {found.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
           {found.map(job => <LiveCard key={job.id} job={job} open={openLink} />)}
           {found.length && jobs.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
+          {/* accessible={false}: a pressable reads as one item and hides its buttons from VoiceOver. The words open the job; Dismiss and Save stay their own. */}
           {jobs.map(job => (
-            <Pressable key={job.id} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
+            <Pressable key={job.id} accessible={false} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
               <Card style={{paddingBottom: 10}}>
-                <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
-                {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
-                {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
+                <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>
+                  <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View></View>
+                  {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
+                  {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
+                </View>
                 <View style={[styles.row, {gap: 8, marginTop: 8}]}>
                   <View style={[styles.row, styles.grow, {gap: 8, flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}</View>
                   <IconButton icon="close" label="Dismiss" onPress={() => dismiss(job.id)} />

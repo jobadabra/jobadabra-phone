@@ -52,7 +52,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, f
 
 // The example's states: a press on the line under a screen's title goes to the next one. What is saved or dismissed stays in memory.
 const STATES = ['list', 'empty', 'loading', 'offline'];
-const FRESH = {list: 'Updated just now', empty: 'Updated just now', loading: 'Loading…', offline: 'Updated Today 07:40'};
+const FRESH = {list: 'Updated just now', empty: 'Updated just now', loading: 'Loading…', offline: 'Updated today 07:40'};
 export function Example({start = {}, ...more}) {
   const [state, setState] = useState(start.state || 'list'), [saved, setSaved] = useState(SAVED), [dismissed, setDismissed] = useState([]);
   const none = state === 'empty' || state === 'loading';

@@ -57,3 +57,11 @@ test('every icon a screen asks for is there in the three sizes', () => {
   const files = new Set(readdirSync(new URL('../assets/icons', import.meta.url)));
   for (const [, name] of read('screens/icons.js').matchAll(/icons\/([\w-]+)\.png/g)) for (const size of ['', '@2x', '@3x']) assert.ok(files.has(`${name}${size}.png`), name + size);
 });
+test('VoiceOver can reach Save and Dismiss on a job card: the card is not one item', () => {
+  const card = read('screens/Jobs.js').split('{jobs.map(job => (')[1].split('</Pressable>))}')[0];
+  assert.match(card, /<Pressable key=\{job\.id\} accessible=\{false\} /);
+  const [words, buttons] = card.split('<IconButton icon="close"');
+  assert.match(words, /<View accessible accessibilityRole="button" onAccessibilityTap=\{\(\) => openJob\(job\)\}>/);
+  assert.match(words, /<\/View>\n\s+<View style=\{\[styles\.row, \{gap: 8, marginTop: 8\}\]\}>/, 'the buttons stand outside the part that opens the job');
+  assert.match(buttons, /label=\{saved\.includes/);
+});

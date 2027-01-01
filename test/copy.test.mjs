@@ -10,7 +10,7 @@ const step = (more = {}) => ({kind: 'reply', title: 'Reply to Practice Co', comp
 const app = (id, more = {}) => ({id, role: 'Office Assistant', company: 'Practice Co', place: 'Bern', fit: 80, step: 'needs', section: 'one', mark: 'Sign in', sent: '', form: '', ...more});
 
 test('how old the lists are, and the days, in the phone\'s own time', () => {
-  assert.deepEqual([at(24, 14, 59), at(24, 7, 40), at(23, 23, 5), at(20, 9, 0), 'x'].map(made => freshLine(made, NOW)), ['Updated just now', 'Updated Today 07:40', 'Updated Yesterday 23:05', 'Updated 20 Dec 09:00', '']);
+  assert.deepEqual([at(24, 14, 59), at(24, 7, 40), at(23, 23, 5), at(20, 9, 0), 'x'].map(made => freshLine(made, NOW)), ['Updated just now', 'Updated today 07:40', 'Updated yesterday 23:05', 'Updated 20 Dec 09:00', '']);
   assert.deepEqual(['2026-12-24', '2026-12-23', '2026-12-21', '2026-12-10', ''].map(day => recentDay(day, NOW)), ['Today', 'Yesterday', 'Mon', '10 Dec', '']);
   assert.deepEqual([dayOf('2026-01-05'), dayOf('2026-13-05')], ['5 Jan', '']);
 });

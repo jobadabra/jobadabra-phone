@@ -4,7 +4,7 @@ import {ActivityIndicator, AppState, Image, Linking, Pressable, ScrollView, Shar
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {createConnection} from '../lib/connection.mjs';
-import {agoLine, freshLine, madeLine} from '../lib/copy.mjs';
+import {freshLine, madeLine} from '../lib/copy.mjs';
 import {SITE} from '../lib/site.mjs';
 import {CodeScanner, mayScan} from '../modules/code-scanner';
 import {keys} from '../modules/phone-keys';
@@ -137,12 +137,12 @@ export default function Connect({openForm, onLink, start}) {
     'no-code': () => <Message icon="clock" title="This code no longer works" text={`Each code works once, for 10 minutes. ${WAY}`}>{again}{close}</Message>,
     ended: () => <Message icon="clock" title="Not connected" text={`The request was refused on your computer, or its 10 minutes are over. ${WAY}`}>{again}{close}</Message>,
     failed: () => <Message icon="key" title="Not connected" text={`The keys of this phone and your computer did not fit, so Jobadabra stopped. ${WAY}`}>{again}{close}</Message>,
-    'no-net': () => <Message icon="globe" title="No connection" text="Check your internet, then try again."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
+    'no-net': () => <Message icon="globe" title="Can’t reach Jobadabra" text="Your internet or our server is not answering. Try again."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     refused: () => <Message icon="globe" title="That did not work just now" text="Our server could not take the request. Try again in a few minutes."><Act text="Try again" main onPress={() => at.ask()} />{close}</Message>,
     stopped: () => <Message icon="key" title="This phone was disconnected" text="It was disconnected on your computer. Your lists are no longer on this phone.">{again}{close}</Message>,
     'not-yet': () => <Message icon="clock" title="Connecting isn’t ready yet" text="We’ll switch it on soon. Forms from our e-mail already open here.">{close}</Message>,
     // Nothing is said about the person's jobs before the first copy opened: no lists is not the same as empty lists.
-    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={view.stored ? agoLine(view.got) : freshLine(view.made)} focusFresh={view.stored ? agoLine(view.made) || agoLine(view.got) : undefined} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
+    connected: () => (view.lists ? <Home lists={{...view.lists, kept: view.kept}} state={view.offline ? 'offline' : 'list'} fresh={view.stored ? freshLine(view.got) : freshLine(view.made)} focusFresh={view.stored ? freshLine(view.made) || freshLine(view.got) : undefined} live={view.live} made={madeLine(view.made)} away={view.away} openForm={openForm} onPhone={() => setPage('phone')} dismiss={id => at.press('dismiss', id)} save={id => at.press(view.lists.saved.includes(id) ? 'unsave' : 'save', id)} />
       : <Message title="Connected to your computer" text="Your lists are on their way. Keep Jobadabra open on your computer." busy note={untold || (view.offline ? 'No connection. Trying again…' : '')}><Act text="Disconnect" onPress={() => setPage('leave')} /></Message>),
   };
   // A moment's cover over the kept lists (lib/connection.mjs `checking`): the screens stay mounted, so the tab and the open job are not lost.
