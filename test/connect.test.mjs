@@ -145,7 +145,8 @@ test('only our site\'s own word ends a connection: no network, an error or anoth
   await connected(w, p); const real = w.call;
   for (const reply of [{status: 0}, {status: 500}, {status: 404, error: 'not found'}, {status: 410}]) {
     const q = createConnection({keys: p.keys, call: async () => reply}); await q.load(); await q.tick();
-    assert.equal(q.view().screen, 'connected', String(reply.status)); assert.equal(q.view().offline, reply.status === 0);
+    assert.equal(q.view().screen, 'connected', String(reply.status)); assert.equal(q.view().offline, false, 'one miss is not said yet');
+    await q.tick(); assert.equal(q.view().offline, reply.status === 0);
   }
   w.phones.clear(); const q = createConnection({keys: p.keys, call: real}); await q.load(); await q.tick();
   assert.equal(q.view().screen, 'stopped'); assert.deepEqual([...p.keys.held.keys()], ['known']);
@@ -210,6 +211,7 @@ test('the lists come locked, open here, and are there at the next start without 
   assert.ok(!file.includes('Practice') && !p.keys.held.get('known').includes('Practice'), 'only the locked copy is kept');
   w.down = true;
   const again = await phone(w, p.keys); assert.deepEqual(idsOf(again), ['a', 'b']);
+  assert.equal(await again.tick(), 1500, 'after one miss it looks again at once'); assert.equal(again.view().offline, false);
   await again.tick(); assert.deepEqual([again.view().offline, idsOf(again)], [true, ['a', 'b']]);
 });
 test('an older copy, one locked for another number, or one with a strange key never replaces the lists', async () => {
@@ -380,4 +382,11 @@ test('back in front while the store has a server error: it is asked again and th
   assert.equal(p.view().checking, true);
   await p.tick(); await settle();
   assert.deepEqual([p.view().screen, p.view().lists], ['stopped', null]);
+});
+test('a miss counted on one connection is gone with it', async () => {
+  const w = world(), p = await phone(w);
+  await connected(w, p); w.down = true;
+  assert.equal(await p.tick(), 1500);
+  await p.disconnect();
+  assert.equal(await p.tick(), 20_000);
 });

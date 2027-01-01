@@ -25,7 +25,7 @@ test('applications stand under the step and the section the computer gave them; 
   assert.deepEqual(steps.needs.map(group => [group.title, group.rows.map(row => row.id)]), [['1 job needs just one step from you', ['1']], ['Answer questions', ['2']], ['Check or restart', ['3']]]);
   assert.deepEqual([steps.needs[0].rows[0].lines, steps.ready[0].rows[0].lines, steps.sent[0].rows[0].lines], [['Practice Co · Bern · 80 match', 'Finish this on your computer'], ['Practice Co · Bern · 80 match', 'Finish this on your computer'], ['Practice Co · Yesterday']]);
   assert.deepEqual([steps.filling[0].rows[0].mark, steps.ready[0].rows[0].mark], [['pulse', 'Filling the form', 'info'], undefined]);
-  assert.ok([...steps.needs, ...steps.ready].every(group => group.rows.every(row => row.flat && !row.held)), 'nothing to open here yet, so nothing offers it');
+  assert.deepEqual(steps.needs[0].rows.map(row => [row.title, row.company, row.place, row.fit, !!row.held]), [['Office Assistant', 'Practice Co', 'Bern', 80, false]], 'what the row\'s own page shows');
 });
 test('the last press about a job counts; the computer\'s answer, or 14 days, ends it', () => {
   const one = (id, what, more = {}) => ({id, what, job: 'a', at: NOW, ...more}), all = lists({jobs: [job('a', {saved: true})]});
@@ -60,4 +60,32 @@ test('old lists are named by their date while Always on works, never as a comput
   assert.match(awayOf({on: true, paused: true, got: now}, made, now).text, /paused/);
   assert.equal(awayOf(null, made, now), null);
   assert.equal(awayOf({on: true}, made, Date.parse(made) + 3600_000), null);
+});
+
+test('a job page carries what the posting says; a computer from before it sends none, and nothing empty is drawn', () => {
+  const job = {id: 'a', role: 'Clerk', company: 'Practice Co', salary: '60k', contract: '', languages: 'English', deadline: '2027-01-31', does: ['Run the desk']};
+  const [shown] = drawn(lists({jobs: [job]}), [], NOW).jobs;
+  assert.deepEqual([shown.facts, shown.does], [[['Salary', '60k'], ['Languages', 'English'], ['Deadline', '31 Jan']], ['Run the desk']]);
+  const [old] = drawn(lists({jobs: [{id: 'b', role: 'Clerk', company: 'Practice Co'}]}), [], NOW).jobs;
+  assert.deepEqual([old.facts, old.does], [[], []]);
+});
+test('an application opens the job with its title and company, and only that one', () => {
+  const jobs = [{id: 'other', role: 'Office Assistant', company: 'Else Co'}, {id: 'mine', role: 'Office Assistant', company: 'Practice Co'}];
+  const {steps} = drawn(lists({jobs, applying: [app('1'), app('2', {role: 'Nobody Has This'})]}), [], NOW);
+  assert.deepEqual(steps.needs.flatMap(group => group.rows.map(row => row.job)), ['mine', undefined]);
+});
+test('found jobs come best first, and none under the digest minimum; all under it is nothing new, not an empty block', () => {
+  const at = Date.parse('2026-12-30T18:25:00.000Z'), job = (id, fit) => ({id, title: id, company: 'C', place: '', mode: '', fit, link: `https://a.example/${id}`});
+  const live = {on: true, got: at, jobs: [job('weak', 15), job('ok', 55), job('unscored', null), job('best', 91)], mail: null};
+  assert.deepEqual(liveOf(live, {jobs: []}, at).jobs.map(one => one.id), ['live best', 'live ok', 'live unscored']);
+  assert.deepEqual(liveOf(live, {jobs: [], atLeast: 70}, at).jobs.map(one => one.id), ['live best', 'live unscored']);
+  assert.equal(liveOf({...live, jobs: [job('weak', 15)]}, {jobs: []}, at), null);
+});
+test('of two jobs with one title and company, the place says which; where it does not, neither is opened', () => {
+  const job = (id, place) => ({id, role: 'Office Assistant', company: 'Practice Co', place});
+  const opened = jobs => drawn(lists({jobs, applying: [app('1')]}), [], NOW).steps.needs[0].rows[0].job;
+  assert.equal(opened([job('zurich', 'Zurich'), job('bern', 'Bern')]), 'bern');
+  assert.equal(opened([job('one', 'Bern'), job('two', 'Bern')]), undefined);
+  assert.equal(opened([job('one', 'Zurich'), job('two', 'Geneva')]), undefined);
+  assert.equal(opened([job('only', 'Zurich')]), 'only');
 });

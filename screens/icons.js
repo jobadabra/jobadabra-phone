@@ -21,6 +21,7 @@ const FILES = {
   'check-circle': require('../assets/icons/check-circle.png'),
   'paperclip': require('../assets/icons/paperclip.png'),
   'key': require('../assets/icons/key.png'),
+  'phone': require('../assets/icons/phone.png'),
   'globe': require('../assets/icons/globe.png'),
 };
 export const Icon = ({name, color, size = 20, style}) => <Image source={FILES[name]} style={[{width: size, height: size, tintColor: color}, style]} accessible={false} />;

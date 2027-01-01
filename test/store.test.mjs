@@ -186,7 +186,7 @@ test('where the site does not offer the store, the phone is as it was', async ()
 });
 test('offline, the store\'s lists stay with their age; nothing of the store is written to the phone; disconnected, everything goes', async () => {
   const c = await phone('2026-12-30T08:00:00.000Z', full([job('server', 0)]));
-  c.w.down = true; await c.tick(); await settle();
+  c.w.down = true; await c.tick(); await c.tick(); await settle();   // offline is said at the second miss
   assert.deepEqual([shownIds(c), c.view().offline], [['server'], true]);
   await c.press('save', 'server');
   assert.deepEqual(c.view().lists.saved, ['server'], 'a job only the store holds can still be saved');
