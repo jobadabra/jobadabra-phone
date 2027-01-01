@@ -14,7 +14,8 @@ jobs:
   body:
     uses: jobadabra/jobadabra/.github/workflows/pr-body-check.yml@main
 
-  app:   # the logic tests and the unsigned iPhone build
+  app:   # the logic tests, the iPhone bundle and, when the built-in parts changed, the unsigned iPhone build
+    if: github.event.action != 'edited'   # a description edit changes no code: the verdict below takes the result this head already has
     uses: ./.github/workflows/ci.yml
 
   verdict:
@@ -22,7 +23,8 @@ jobs:
     if: ${{ always() }}
     needs: [body, app]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 90
+    permissions: {contents: read, actions: read}
     steps:
       - name: Every job this one waits for passed or was skipped on purpose
         env:
@@ -30,3 +32,21 @@ jobs:
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
+      - if: github.event.action == 'edited'
+        uses: actions/checkout@v4
+      - name: After a description edit, the app checks of this same head passed
+        if: github.event.action == 'edited'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          for _ in $(seq 1 170); do
+            runs="$(gh api "$api/workflows/pr-checks.yml/runs?head_sha=$HEAD&per_page=20" --jq '.workflow_runs[] | "\(.id) \(.status)"' | grep -v "^$GITHUB_RUN_ID " |
+              while read -r id status; do gh api "$api/runs/$id/jobs?per_page=50" --jq "{id: $id, status: \"$status\", jobs: [.jobs[] | {name, conclusion}]}"; done | jq -s .)"
+            said="$(echo "$runs" | node tools/pr-checks.mjs app)"
+            [ "$said" = wait ] || break
+            sleep 30
+          done
+          echo "the app checks of $HEAD: $said"
+          [ "$said" = passed ]
