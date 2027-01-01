@@ -604,3 +604,35 @@ test('a press made while a send fails gets one more try, not a run of them', asy
   await first; await second; await later();
   assert.ok(posts() <= 2, `posted ${posts()} times`);
 });
+
+const newOf = p => p.view().unseen;
+const jobsOf = ids => made({jobs: ids.map(id => ({...JOB, id}))});
+test('a job is new when this phone has not shown it: none on the first look, marked for that visit, gone at the next', async () => {
+  let at = Date.now();
+  const w = world(), keys = phoneKeys(), c = createConnection({keys, call: w.call, now: () => at}); await c.load();
+  const p = Object.assign(c, {keys}); await connected(w, p);
+  w.copy(jobsOf([]), 4); await p.tick(); await p.looked();
+  w.copy(jobsOf(['a', 'b']), 5); await p.tick(); await p.looked();
+  assert.deepEqual(newOf(p), [], 'the very first jobs are not new');
+  w.copy(jobsOf(['a', 'b', 'c']), 6); await p.tick(); await p.looked(); await p.looked();
+  assert.deepEqual(newOf(p), ['c'], 'and stays marked while the visit lasts');
+  p.left(); at += 5_000; p.returned();
+  assert.deepEqual(newOf(p), ['c'], 'a glance elsewhere is the same visit');
+  p.left(); at += 61_000; p.returned();
+  assert.deepEqual(newOf(p), [], 'gone at the next visit');
+  w.copy(jobsOf(['a']), 7); await p.tick(); await p.looked();
+  w.copy(jobsOf(['a', 'c']), 8); await p.tick(); await p.looked();
+  assert.deepEqual(newOf(p), [], 'one that left and came back was already shown');
+});
+test('what was shown is kept after a restart, stays small, and goes at disconnect', async () => {
+  const w = world(), keys = phoneKeys(), p = await phone(w, keys); await connected(w, p);
+  w.copy(jobsOf(['a']), 5); await p.tick(); await p.looked();
+  const again = await phone(w, keys); w.copy(jobsOf(['a', 'b']), 6); await again.tick(); await again.looked();
+  assert.deepEqual(newOf(again), ['b']);
+  const many = Array.from({length: 700}, (_, n) => `j${n}`);
+  w.copy(jobsOf(many.slice(0, 400)), 7); await again.tick(); await again.looked();
+  w.copy(jobsOf(many.slice(400)), 8); await again.tick(); await again.looked();
+  assert.equal(JSON.parse(keys.held.get('known')).now.seen.length, 500);
+  await again.disconnect();
+  assert.ok(!keys.held.get('known').includes('seen'));
+});
