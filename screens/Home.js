@@ -34,7 +34,9 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
   return (
     <View style={{flex: 1, backgroundColor: c.bg}}>
       <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
-        {open ? <Job job={jobs.find(job => job.id === open.id) || open} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : screens[tab]()}
+        {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
+        <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
+        {open ? <Job job={jobs.find(job => job.id === open.id) || open} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
         {open ? null : <View style={{flexDirection: 'row', paddingHorizontal: 16}}>
