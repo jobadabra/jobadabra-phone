@@ -183,3 +183,15 @@ test('a "Needs you" row opens a page that says what waits and what to do', () =>
   const page = draw(element(Job, {job: {...lists.jobs[0]}, note: ['Answer questions', 'Finish this on your computer'], from: 'Focus', back: nothing, saved: false, save: nothing, dismiss: nothing}));
   has(page, 'Answer questions'); has(page, 'Finish this on your computer');
 });
+
+test('the opened job shows the one-line reason its card in the list shows', () => {
+  const {Job} = screen('Jobs');
+  has(draw(element(Job, {job: {...lists.jobs[0], why: 'Strong match for platform skills', facts: []}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing})), 'Strong match for platform skills');
+});
+
+test('a job with a reason and nothing else does not open empty', () => {
+  const job = {id: 'only', role: 'Senior Platform Engineer', company: 'Example Robotics', place: '', mode: '', fit: 82, reason: 'Strong match for platform engineering', fits: [], check: [], found: '', posted: '', link: '', about: '', saved: false};
+  const [drawnJob] = drawn({focus: [], jobs: [job], applying: []}).jobs;
+  const {Job} = screen('Jobs');
+  has(draw(element(Job, {job: drawnJob, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing})), 'Strong match for platform engineering');
+});

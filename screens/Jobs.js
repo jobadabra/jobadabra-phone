@@ -115,6 +115,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
         <View style={[styles.row, {flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}{job.posted ? <Fact icon="clock" text={`Posted ${job.posted}`} /> : null}</View>
         {note ? <Card tone="warn"><T style={styles.strong}>{note[0]}</T><Muted>{note[1]}</Muted></Card> : null}
         {job.facts?.length ? <Card style={{gap: 8}}>{job.facts.map(([label, value]) => <View key={label} style={[styles.row, {alignItems: 'flex-start'}]}><Muted style={{width: 108}}>{label}</Muted><T style={styles.grow}>{value}</T></View>)}</Card> : null}
+        {job.why ? <Card><T style={{lineHeight: 22, color: c.ink2}}>{job.why}</T></Card> : null}
         {job.does?.length ? <Card><T style={styles.h3} accessibilityRole="header">What the role involves</T><View style={{gap: 6, marginTop: 8}}>{job.does.map((line, n) => <T key={`${n} ${line}`} style={{color: c.ink2}}>{line}</T>)}</View></Card> : null}
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
         {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{lineHeight: 22, color: c.ink2, marginTop: 6}}>{job.about}</T></Card> : null}
