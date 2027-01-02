@@ -559,3 +559,69 @@ test('live: Withdraw, Dismiss and Done on a board row can be taken back before a
   await phone.press('withdraw', 'a'); await new Promise(resolve => setTimeout(resolve, 80));
   assert.deepEqual(sent.map(body => [body.what, body.job]), [['withdraw', 'a']]);
 });
+
+// The contract of 2 January 2027 (PHONE-APPLY-PLAN.md): the phone asks only when our site says a computer can take it, and says what the account says became of it.
+test('live: Apply is asked of the computer only where our site says one can take it, and the account says what became of it', async () => {
+  const live = (canAsk, asks = []) => server(full([job('a', 0), ...asks.map(([id, ask], n) => job(id, n + 1, {ask}))], {moved: true, ...(canAsk && {canAsk: 1})}), {status: 200, ok: true, rev: 'f', items: []});
+  const jobs = async s => { await s.store.see('t'); return drawn(pickOf(null, s.store.lists()).shown, []).jobs; };
+  assert.equal((await jobs(live(false)))[0].canApply, false, 'no computer said so');
+  assert.equal((await jobs(live(true)))[0].canApply, true);
+  const asked = await jobs(live(true, [['w', {state: 'waiting'}], ['t', {state: 'taken'}], ['o', {state: 'no', why: 'old'}], ['s', {state: 'no', why: 'sent'}], ['x', {state: 'odd'}], ['e', {state: 'no', why: 'eligible'}]]));
+  assert.deepEqual(asked.slice(1).map(one => [one.id, one.waiting, one.canApply, one.refused]), [['w', true, false, ''], ['t', true, false, ''],
+    ['o', false, true, 'Your computer didn’t start this in 3 days. Press Apply again.'], ['s', false, false, 'You already applied to this job.'], ['x', false, true, ''], ['e', false, false, 'You may not be eligible for this job. To apply anyway, open it on your computer.']]);
+  const own = drawn(pickOf(null, {made: '', got: MADE, focus: [], applying: [], canAsk: 1, jobs: listOf([job('a', 0)], 'jobs')}).shown, [{id: 'p1', what: 'apply', job: 'a', at: Date.parse(MADE)}], Date.parse(MADE));
+  assert.deepEqual([own.jobs[0].waiting, own.jobs[0].unsent, own.jobs[0].canApply, own.steps.filling[0].rows[0].job], [true, true, false, 'a'], 'this phone\'s own press, before our site has it');
+});
+
+test('live: a job with an Applying row offers no Apply, and "canAsk" is heard also when nothing else changed', async () => {
+  const s = server(full([job('a', 0)], {moved: true}), {status: 200, ok: true, rev: 'f', items: []}, {...same, moved: true, canAsk: 1}, {status: 200, ok: true, rev: 'f', items: []});
+  await s.store.see('t');
+  assert.equal(await s.store.see('t'), 'changed');
+  assert.equal(s.store.lists().canAsk, 1);
+  const under = drawn({...s.store.lists(), applying: listOf([{list: 'applying', id: 'r', order: 0, role: s.store.lists().jobs[0].role, company: s.store.lists().jobs[0].company, step: 'needs'}], 'applying')}, []);
+  assert.equal(under.jobs[0].canApply, false);
+});
+
+test('a Cancel keeps a Save on the same job that has not left yet', async () => {
+  const {pressed} = await import('../lib/copy.mjs');
+  assert.deepEqual(pressed([{id: '1', what: 'save', job: 'a'}], {id: '2', what: 'apply_undo', job: 'a'}).map(one => one.what), ['save', 'apply_undo']);
+});
+
+// Why (2 January 2027): the press starts work on another computer later, so a person who changes their mind must be able to stop it from the phone.
+test('live: a waiting Apply is taken back: before our site had it, while it waits, and just after a computer took it', async () => {
+  const sent = [], one = ask => full([job('a', 0, ask ? {ask} : {})], {moved: true, canAsk: 1, rev: `r-${sent.length}-${ask?.state || 'none'}`});
+  const w = {ask: undefined, down: false, undo: {status: 200, ok: true, rev: 'x'}};
+  const call = async (method, path, {body} = {}) => {
+    if (path === 'act') { if (w.down) return {status: 0}; sent.push(body); if (body.what === 'apply') { w.ask = {state: 'waiting'}; return {status: 200, ok: true, rev: 'x'}; } if (w.undo.status === 200) w.ask = undefined; else w.ask = {state: 'taken'}; return w.undo; }
+    if (path.startsWith('store')) return one(w.ask);
+    if (path.startsWith('/api/store/focus')) return {status: 200, ok: true, rev: 'f', items: []};
+    return {status: 404};
+  };
+  let file = JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1, moved: true}, next: null, leaving: []}), n = 0;
+  const keys = {load: async () => file, save: async text => { file = text; }, kept: async () => null, keep: async () => {}, forget: async () => {}, random: size => new Uint8Array(size).fill(++n), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
+  let clock = NOW;
+  const phone = createConnection({keys, call, now: () => clock});
+  const look = async () => { clock += 60_000; await phone.tick(); await settle(); return phone.view().lists.jobs[0]; };
+  await phone.load(); await look();
+
+  w.down = true;
+  await phone.press('apply', 'a'); await settle();
+  assert.deepEqual([phone.view().lists.jobs[0].waiting, phone.view().lists.jobs[0].cancel], [true, true]);
+  await phone.cancelApply('a'); await settle();
+  assert.equal(phone.view().lists.jobs[0].waiting, false);
+  w.down = false; await look();
+  assert.deepEqual(sent.map(body => body.what), ['apply_undo'], 'the Apply that never got an answer is not sent');
+
+  await phone.press('apply', 'a'); await settle(); await look();
+  const asked = sent.at(-1);
+  assert.equal((await look()).cancel, true, 'still offered once our site has it');
+  await phone.cancelApply('a'); await settle();
+  assert.deepEqual([sent.at(-1).what, sent.at(-1).of], ['apply_undo', asked.opId]);
+  assert.deepEqual([(await look()).waiting, (await look()).canApply], [false, true]);
+
+  await phone.press('apply', 'a'); await settle(); await look();
+  w.undo = {status: 409, ok: false, error: 'sent'};
+  await phone.cancelApply('a'); await settle();
+  const after = await look();
+  assert.deepEqual([after.waiting, after.cancel, after.canApply, after.refused], [true, false, false, ''], 'taken: shown as it is, with no new words');
+});

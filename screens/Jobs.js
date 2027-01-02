@@ -106,7 +106,7 @@ const List = ({title, icon, tone, lines}) => { const c = useTheme(); return line
   <Card><T style={styles.h3} accessibilityRole="header">{title}</T><View style={{gap: 8, marginTop: 8}}>{lines.map((line, n) => <View key={`${n} ${line}`} style={[styles.row, {alignItems: 'flex-start', gap: 9}]}><Icon name={icon} color={c[tone]} size={18} style={{marginTop: 1}} /><T style={styles.grow}>{line}</T></View>)}</View></Card>) : null; };
 
 /** One job. `decide`: false for a job already applied to, whose Save and Dismiss would mean nothing. */
-export function Job({job, from, back, saved, kept, save, dismiss, apply, openPosting, decide, note}) {
+export function Job({job, from, back, saved, kept, save, dismiss, apply, unask, openPosting, decide, note}) {
   const c = useTheme(), [asking, setAsking] = useState(false);
   const asks = !!(decide && apply && job.canApply), above = !!(job.waiting || job.refused || asks);
   // Not applied, and the phone cannot ask the computer: "Apply" opens the employer's page and says nothing of Jobadabra applying. `state`: lib/copy.mjs.
@@ -135,6 +135,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
         {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted style={{flexShrink: 1}}>{job.unsent ? NOT_SENT : WAITING}</Muted></View>
           : !asks ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="solid" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
             : <Button text="Apply" kind="solid" onPress={() => setAsking(true)} />}
+        {job.waiting && job.cancel && unask ? <Button text="Cancel" kind="plain" onPress={() => unask(job.id)} /> : null}
       </View> : null}
       {/* One filled button (owner, 2 January 2027): Apply for a job not applied to, "Open job page" once it was. Dismiss and Save are the smaller pair under it. */}
       {!decide && !openPosting ? null : <View style={{gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: above ? 0 : 1, borderTopColor: c.line}}>
