@@ -21,7 +21,7 @@ function Item({item, off, press, done}) {
           <RowPresses item={item} done={done} />
           {item.buttons.map((button, n) => <Button key={`${n} ${button.text}`} text={button.text} kind={button.does === 'done' ? 'plain' : 'key'} off={off && button.does === 'link'} onPress={() => press(item, button)} />)}
         </View></View> : null}
-        {mac ? <Muted style={{marginTop: 6}}>Finish this on your computer</Muted> : null}
+        {mac ? <Muted style={{marginTop: 6}}>{item.macWord ? `${item.macWord}: finish this on your computer` : 'Finish this on your computer'}</Muted> : null}
       </View>
     </Card>
   );

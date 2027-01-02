@@ -253,8 +253,8 @@ test('Focus draws the computer\'s board: both tabs with their counts, three sugg
   const item = n => ({id: `s${n}`, kind: 'nudge', title: `Suggestion ${n}`, lines: [], buttons: n ? [] : [{does: 'mac', text: 'Add details'}]});
   const board = boardOf({yourMove: {total: 0, items: []}, waiting: {total: 3, items: [{...item(9), title: 'Platform Engineer'}]}, suggestions: {total: 15, items: [0, 1, 2, 3].map(item)}});
   const page = draw(element(Home, {...full, lists: {...lists, board}, start: {tab: 'Focus'}}));
-  for (const said of ['Your move (0)', 'Waiting on them (3)', 'Suggestions', '3 of 4', 'Platform Engineer', 'Suggestion 2', 'Show all 4', 'Finish this on your computer']) has(page, said);
-  assert.ok(!page.join(' ').includes('Suggestion 3') && !page.join(' ').includes('Add details'));
+  for (const said of ['Your move (0)', 'Waiting on them (3)', 'Suggestions', '3 of 4', 'Platform Engineer', 'Suggestion 2', 'Show all 4', 'Add details: finish this on your computer']) has(page, said);   // the Mac's button is named (2 January 2027)
+  assert.ok(!page.join(' ').includes('Suggestion 3'));
 });
 
 test('with a board and nothing in either tab, Up next says so in the computer\'s words', () => {
