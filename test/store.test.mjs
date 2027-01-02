@@ -457,3 +457,17 @@ test('a Done stays off the board after a later press on the same job', () => {
   const lists = {applying: [], jobs: [], focus: [], board: {yourMove: {total: 1, items: [{id: 'a', app: 'app-1', title: 'Reply to Quarry', kind: 'reply'}]}, waiting: {items: []}, suggestions: {items: []}}};
   assert.deepEqual(drawn(lists, [{id: '1', what: 'replied', job: 'app-1', at: 1, sent: true}, {id: '2', what: 'interview_cancelled', job: 'app-1', at: 2}], 3).board.yourMove.items, []);
 });
+
+test('a moved account has no copy to fill from: the posting\'s facts our server sends are drawn', () => {
+  const sent = [{list: 'jobs', id: 'a', order: 0, role: 'Role', salary: '100k', contract: 'Permanent', workload: '100%', seniority: 'Senior', languages: 'English', technologies: 'Go', remote: 'EU', visa: 'No', onCall: 'None', deadline: '2027-02-01', does: ['Run things', 7]}];
+  const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
+  assert.deepEqual(job.facts.map(([label]) => label), ['Salary', 'Contract', 'Workload', 'Seniority', 'Languages', 'Technologies', 'Remote scope', 'Visa', 'On call', 'Deadline']);
+  assert.deepEqual([job.facts[0][1], job.does], ['100k', ['Run things']]);
+  assert.equal(job.facts.at(-1)[1], '1 Feb');   // a date as the app writes every date
+});
+
+test('a job whose posting says none of it has no facts rows at all', () => {
+  const sent = [{list: 'jobs', id: 'a', order: 0, role: 'Role', salary: '', languages: '', deadline: '', does: []}];
+  const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
+  assert.deepEqual([job.facts, job.does], [[], []]);
+});
