@@ -292,6 +292,15 @@ test('live: a computer that has sent nothing for over a day is said, as its Appl
   await again.phone.load(); await again.look(); await again.look();
   assert.deepEqual([again.phone.view().lists.jobs.length, again.phone.view().away], [1, null]);
 });
+test('live: a Dismiss or unsave the account refuses is said on the job, not undone in silence', async () => {
+  for (const what of ['dismiss', 'unsave']) {
+    const s = livePhone({store: full([{...job('a', 0), saved: what === 'unsave'}], {moved: true}), '/api/store/focus': FOCUS, act: {status: 409, ok: false, error: 'sent'}});
+    await s.phone.load(); await s.look();
+    await s.phone.press(what, 'a'); s.phone.left(); await settle();
+    assert.equal(s.sent.length, 1);
+    assert.deepEqual([s.phone.view().kept, s.phone.view().lists.dismissed], [{a: what}, []]);
+  }
+});
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
   await first.phone.load(); await first.look();
