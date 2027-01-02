@@ -489,9 +489,9 @@ test('live: the board comes with Focus, its rows keep the presses of the same st
   // Beside an e-mail button the job is in ⋯ (as #60 has it); a row with nothing but the job keeps its button.
   assert.deepEqual(board.yourMove.items.map(item => item.posting), ['https://jobs.example/a', 'https://jobs.example/b']);
   assert.deepEqual(board.waiting.items[0].buttons.map(button => button.text), ['Open job']);
-  // A row that is no step of Focus has no press of its own: only the site's buttons, and its posting in ⋯ beside an e-mail.
+  // A conversation row the site says nothing about has no press; "Still interested?" has the Mac's Done and Dismiss (2 January 2027).
   assert.deepEqual([board.waiting.items[0], board.suggestions.items[0]].map(item => [item.done, item.ways, item.acts, item.posting]),
-    [[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, 'https://jobs.example/d']]);
+    [[undefined, undefined, undefined, undefined], ['replied', [{press: 'withdraw', label: 'Dismiss'}], undefined, 'https://jobs.example/d']]);
   await s.phone.press('replied', 'a'); await s.look();
   const after = s.phone.view().lists.board;
   assert.deepEqual(after.yourMove.items.map(item => item.app), ['b']);
@@ -531,4 +531,31 @@ test('an application\'s own page knows whether it was applied to', async () => {
   const {pageOf} = await import('../lib/copy.mjs');
   assert.deepEqual(['', 'Saved', 'Kit ready', 'Recruiter lead', 'Applying', 'Dismissed', 'Closed', 'Applied', 'Interviewing', 'Rejected'].map(stage => pageOf({id: 'a', role: 'Role', stage}).state),
     ['', '', '', '', 'underway', 'underway', 'underway', 'applied', 'applied', 'applied']);
+});
+
+// Why (2 January 2027): Withdraw and Dismiss end an application. Each is held like the Jobs screen's Dismiss, so its Undo leaves the stage exactly as it was: nothing was sent.
+test('live: Withdraw, Dismiss and Done on a board row can be taken back before anything leaves the phone', async () => {
+  const row = (app, kind, applied) => ({id: `${kind}:${app}`, app, kind, applied, title: kind, company: 'Example Robotics', buttons: []});
+  const board = {yourMove: {total: 1, items: [row('a', 'their_turn', true)]}, waiting: {total: 1, items: [row('b', 'waiting', false)]}, suggestions: {total: 1, items: [row('c', 'still', false)]}};
+  const sent = [];
+  const call = async (method, path, {body} = {}) => {
+    if (path === 'act') { sent.push(body); return {status: 200, ok: true, rev: 'x'}; }
+    if (path.startsWith('store')) return full([], {moved: true, rev: 'r'});
+    if (path.startsWith('/api/store/focus')) return {status: 200, ok: true, rev: 'f', items: [], board};
+    return {status: 404};
+  };
+  let file = JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1, moved: true}, next: null, leaving: []}), n = 0;
+  const keys = {load: async () => file, save: async text => { file = text; }, kept: async () => null, keep: async () => {}, forget: async () => {}, random: size => new Uint8Array(size).fill(++n), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
+  const phone = createConnection({keys, call, now: () => NOW, undoMs: 40});
+  await phone.load(); await phone.tick(); await settle();
+  const shown = () => ['yourMove', 'waiting', 'suggestions'].flatMap(name => phone.view().lists.board[name].items.map(one => one.app));
+  assert.deepEqual(shown(), ['a', 'b', 'c']);
+  for (const [what, app] of [['withdraw', 'a'], ['dismiss', 'b'], ['withdraw', 'c'], ['replied', 'c']]) {
+    await phone.press(what, app); await settle();
+    assert.ok(!shown().includes(app) && phone.view().undo, `${what} offers Undo`);
+    await phone.undo(); await settle();
+    assert.deepEqual([shown(), sent.length], [['a', 'b', 'c'], 0], `${what} taken back`);
+  }
+  await phone.press('withdraw', 'a'); await new Promise(resolve => setTimeout(resolve, 80));
+  assert.deepEqual(sent.map(body => [body.what, body.job]), [['withdraw', 'a']]);
 });
