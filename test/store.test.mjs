@@ -282,6 +282,25 @@ test('live: only our server is read, Focus is the site\'s own, and nothing says 
   s.now += 20_000; await s.look();
   assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, 'live']);   // `live`: Always on's new e-mails, which no record holds while the computer is off
 });
+test('live: a computer that has sent nothing for over a day is said, as its Applying rows stand since then; not from a kept answer', async () => {
+  const first = livePhone(ONLINE);
+  first.now = NOW + 3 * 86_400_000;
+  await first.phone.load(); await first.look();
+  assert.equal(first.phone.view().away?.title, awayOf(null, MADE, first.now, true).title);
+  const again = livePhone({store: {status: 0}}, first.file);
+  again.now = first.now;
+  await again.phone.load(); await again.look(); await again.look();
+  assert.deepEqual([again.phone.view().lists.jobs.length, again.phone.view().away], [1, null]);
+});
+test('live: a Dismiss or unsave the account refuses is said on the job, not undone in silence', async () => {
+  for (const what of ['dismiss', 'unsave']) {
+    const s = livePhone({store: full([{...job('a', 0), saved: what === 'unsave'}], {moved: true}), '/api/store/focus': FOCUS, act: {status: 409, ok: false, error: 'sent'}});
+    await s.phone.load(); await s.look();
+    await s.phone.press(what, 'a'); s.phone.left(); await settle();
+    assert.equal(s.sent.length, 1);
+    assert.deepEqual([s.phone.view().kept, s.phone.view().lists.dismissed], [{a: what}, []]);
+  }
+});
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
   await first.phone.load(); await first.look();

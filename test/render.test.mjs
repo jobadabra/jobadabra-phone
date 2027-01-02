@@ -85,6 +85,11 @@ test('every tab, every Applying step and every opened job draws, in every state'
   draw(element(Home, {state: 'list', openForm: nothing}));
   draw(element(Example, {openForm: nothing}));
 });
+test('with nothing from the computer for days, Filling does not say it is filling by itself', () => {
+  const {default: Home} = screen('Home'), said = away => draw(element(Home, {...full, away, state: 'list', start: {tab: 'Applying', step: 'filling'}})).join(' ');
+  assert.match(said(null), /filling these by itself/);
+  assert.match(said({title: 'Nothing from your computer since 30 Dec', text: ''}), /Your computer fills these when Jobadabra is open on it\./);
+});
 test('a form kept open on our server can be opened from Focus and from Applying', () => {
   assert.ok([...STEPS.needs, ...STEPS.ready].some(group => group.rows.some(row => row.held)), 'the example must still hold such a row');
   const {default: Home} = screen('Home');
