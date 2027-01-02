@@ -458,6 +458,34 @@ test('a Done stays off the board after a later press on the same job', () => {
   assert.deepEqual(drawn(lists, [{id: '1', what: 'replied', job: 'app-1', at: 1, sent: true}, {id: '2', what: 'interview_cancelled', job: 'app-1', at: 2}], 3).board.yourMove.items, []);
 });
 
+// The site's own example of its answer (jobadabra-web test/fixtures/phone-focus-answer.json): made-up jobs.
+const BOARD = {status: 200, ok: true, rev: 'f2', ...JSON.parse(readFileSync(new URL('./fixtures/focus-answer.json', import.meta.url), 'utf8'))};
+test('live: the board comes with Focus, its rows keep the presses of the same step, and a pressed one leaves', async () => {
+  const s = livePhone({...ONLINE, '/api/store/focus': BOARD});
+  await s.phone.load(); await s.look();
+  const {board} = s.phone.view().lists;
+  assert.deepEqual([board.yourMove.total, board.waiting.total, board.suggestions.total], [2, 1, 3]);
+  assert.deepEqual(board.yourMove.items.map(item => [item.title, item.done, item.buttons.map(button => button.text)]),
+    [['Reply to Quarry Labs', 'replied', ['Open email']], ['Follow up with Alpine Data', 'followed_up', ['Open email']]]);
+  // Beside an e-mail button the job is in ⋯ (as #60 has it); a row with nothing but the job keeps its button.
+  assert.deepEqual(board.yourMove.items.map(item => item.posting), ['https://jobs.example/a', 'https://jobs.example/b']);
+  assert.deepEqual(board.waiting.items[0].buttons.map(button => button.text), ['Open job']);
+  // A row that is no step of Focus has no press of its own: only the site's buttons, and its posting in ⋯ beside an e-mail.
+  assert.deepEqual([board.waiting.items[0], board.suggestions.items[0]].map(item => [item.done, item.ways, item.acts, item.posting]),
+    [[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, 'https://jobs.example/d']]);
+  await s.phone.press('replied', 'a'); await s.look();
+  const after = s.phone.view().lists.board;
+  assert.deepEqual(after.yourMove.items.map(item => item.app), ['b']);
+});
+test('live: a site that sends no board keeps the view of before, also after it sent one', async () => {
+  const s = livePhone({...ONLINE, '/api/store/focus': BOARD});
+  await s.phone.load(); await s.look();
+  s.answers['/api/store/focus'] = FOCUS;
+  s.now += 20_000; await s.look();
+  const lists = s.phone.view().lists;
+  assert.deepEqual([lists.board, lists.next.map(step => step.title)], [undefined, ['Reply to Quarry']]);
+});
+
 test('a moved account has no copy to fill from: the posting\'s facts our server sends are drawn', () => {
   const sent = [{list: 'jobs', id: 'a', order: 0, role: 'Role', salary: '100k', contract: 'Permanent', workload: '100%', seniority: 'Senior', languages: 'English', technologies: 'Go', remote: 'EU', visa: 'No', onCall: 'None', deadline: '2027-02-01', does: ['Run things', 7]}];
   const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
