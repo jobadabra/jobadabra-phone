@@ -489,9 +489,9 @@ test('live: the board comes with Focus, its rows keep the presses of the same st
   // Beside an e-mail button the job is in ⋯ (as #60 has it); a row with nothing but the job keeps its button.
   assert.deepEqual(board.yourMove.items.map(item => item.posting), ['https://jobs.example/a', 'https://jobs.example/b']);
   assert.deepEqual(board.waiting.items[0].buttons.map(button => button.text), ['Open job']);
-  // A row that is no step of Focus has no press of its own: only the site's buttons, and its posting in ⋯ beside an e-mail.
+  // A conversation row the site says nothing about has no press; "Still interested?" has the Mac's Done and Dismiss (2 January 2027).
   assert.deepEqual([board.waiting.items[0], board.suggestions.items[0]].map(item => [item.done, item.ways, item.acts, item.posting]),
-    [[undefined, undefined, undefined, undefined], [undefined, undefined, undefined, 'https://jobs.example/d']]);
+    [[undefined, undefined, undefined, undefined], ['replied', [{press: 'withdraw', label: 'Dismiss'}], undefined, 'https://jobs.example/d']]);
   await s.phone.press('replied', 'a'); await s.look();
   const after = s.phone.view().lists.board;
   assert.deepEqual(after.yourMove.items.map(item => item.app), ['b']);

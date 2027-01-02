@@ -48,3 +48,18 @@ test('each kind has the computer\'s icon; a conversation that waits on them is a
 test('two buttons with the same words have their own keys', () => {
   assert.match(readFileSync(new URL('../screens/Board.js', import.meta.url), 'utf8'), /item\.buttons\.map\(\(button, n\) => <Button key=\{`\$\{n\} \$\{button\.text\}`\}/);
 });
+
+// Why (2 January 2027): on the Mac every conversation and "Still interested?" row has a way out; on the phone these had only "Open job".
+test('our server\'s board rows that have no step beside them get the Mac\'s way out, and go once pressed', () => {
+  const row = (id, app, kind, more = {}) => ({id, app, kind, title: id, company: 'Example Robotics', buttons: [], ...more});
+  const board = {yourMove: {total: 1, items: [row('t', 'a1', 'their_turn', {applied: true})]}, waiting: {total: 1, items: [row('w', 'a2', 'waiting', {applied: false})]},
+    suggestions: {total: 3, items: [row('s', 'a3', 'still', {applied: false}), row('n', 'a4', 'nudge', {applied: true}), row('old', 'a5', 'waiting')]}};
+  const lists = {focus: [], jobs: [], applying: [], board, boardLive: true};
+  const menu = item => [item.id, (item.ways || []).map(way => `${way.label}:${way.press}`).join(), item.done || ''];
+  const all = shown => [shown.yourMove, shown.waiting, shown.suggestions].flatMap(part => part.items);
+  assert.deepEqual(all(drawn(lists).board).map(menu), [['t', 'I’m out: withdraw:withdraw', ''], ['w', 'Dismiss:dismiss', ''], ['s', 'Dismiss:withdraw', 'replied'], ['n', 'I’m out: withdraw:withdraw', ''], ['old', '', '']]);
+  const presses = [{id: '1', what: 'withdraw', job: 'a1', at: 0, row: true}, {id: '2', what: 'dismiss', job: 'a2', at: 0, row: true}, {id: '3', what: 'replied', job: 'a3', at: 0, row: true}];
+  assert.deepEqual(all(drawn(lists, presses, 1).board).map(one => one.id), ['n', 'old']);
+  assert.equal(recorded(presses[2], lists, 1), false);
+  assert.ok(!all(drawn({...lists, boardLive: false}).board).some(one => one.ways), 'the computer\'s copy offers no press of its own here');
+});
