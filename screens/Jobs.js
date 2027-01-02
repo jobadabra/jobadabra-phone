@@ -84,7 +84,6 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
                 <View style={[styles.row, {gap: 8, marginTop: 10}]}>
                   <View style={[styles.grow, {gap: 8, alignItems: large ? 'flex-start' : 'center'}, !large && styles.row]}>
                     <Where job={job} large={large} />
-                    {!only && saved.includes(job.id) ? <Pill text="Saved" /> : null}
                   </View>
                   <Icon name="chevron" color={c.muted} size={18} />
                 </View>
