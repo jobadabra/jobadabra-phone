@@ -463,4 +463,11 @@ test('a moved account has no copy to fill from: the posting\'s facts our server 
   const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
   assert.deepEqual(job.facts.map(([label]) => label), ['Salary', 'Contract', 'Workload', 'Seniority', 'Languages', 'Technologies', 'Remote scope', 'Visa', 'On call', 'Deadline']);
   assert.deepEqual([job.facts[0][1], job.does], ['100k', ['Run things']]);
+  assert.equal(job.facts.at(-1)[1], '1 Feb');   // a date as the app writes every date
+});
+
+test('a job whose posting says none of it has no facts rows at all', () => {
+  const sent = [{list: 'jobs', id: 'a', order: 0, role: 'Role', salary: '', languages: '', deadline: '', does: []}];
+  const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
+  assert.deepEqual([job.facts, job.does], [[], []]);
 });
