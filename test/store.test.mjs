@@ -586,3 +586,42 @@ test('a Cancel keeps a Save on the same job that has not left yet', async () => 
   const {pressed} = await import('../lib/copy.mjs');
   assert.deepEqual(pressed([{id: '1', what: 'save', job: 'a'}], {id: '2', what: 'apply_undo', job: 'a'}).map(one => one.what), ['save', 'apply_undo']);
 });
+
+// Why (2 January 2027): the press starts work on another computer later, so a person who changes their mind must be able to stop it from the phone.
+test('live: a waiting Apply is taken back: before our site had it, while it waits, and just after a computer took it', async () => {
+  const sent = [], one = ask => full([job('a', 0, ask ? {ask} : {})], {moved: true, canAsk: 1, rev: `r-${sent.length}-${ask?.state || 'none'}`});
+  const w = {ask: undefined, down: false, undo: {status: 200, ok: true, rev: 'x'}};
+  const call = async (method, path, {body} = {}) => {
+    if (path === 'act') { if (w.down) return {status: 0}; sent.push(body); if (body.what === 'apply') { w.ask = {state: 'waiting'}; return {status: 200, ok: true, rev: 'x'}; } if (w.undo.status === 200) w.ask = undefined; else w.ask = {state: 'taken'}; return w.undo; }
+    if (path.startsWith('store')) return one(w.ask);
+    if (path.startsWith('/api/store/focus')) return {status: 200, ok: true, rev: 'f', items: []};
+    return {status: 404};
+  };
+  let file = JSON.stringify({now: {id: 'i', token: 't', name: 'n', hello: 'h', key: 'k', n: 1, moved: true}, next: null, leaving: []}), n = 0;
+  const keys = {load: async () => file, save: async text => { file = text; }, kept: async () => null, keep: async () => {}, forget: async () => {}, random: size => new Uint8Array(size).fill(++n), hmac: () => new Uint8Array(32), sha256: () => new Uint8Array(32)};
+  let clock = NOW;
+  const phone = createConnection({keys, call, now: () => clock});
+  const look = async () => { clock += 60_000; await phone.tick(); await settle(); return phone.view().lists.jobs[0]; };
+  await phone.load(); await look();
+
+  w.down = true;
+  await phone.press('apply', 'a'); await settle();
+  assert.deepEqual([phone.view().lists.jobs[0].waiting, phone.view().lists.jobs[0].cancel], [true, true]);
+  await phone.cancelApply('a'); await settle();
+  assert.equal(phone.view().lists.jobs[0].waiting, false);
+  w.down = false; await look();
+  assert.deepEqual(sent.map(body => body.what), ['apply_undo'], 'the Apply that never got an answer is not sent');
+
+  await phone.press('apply', 'a'); await settle(); await look();
+  const asked = sent.at(-1);
+  assert.equal((await look()).cancel, true, 'still offered once our site has it');
+  await phone.cancelApply('a'); await settle();
+  assert.deepEqual([sent.at(-1).what, sent.at(-1).of], ['apply_undo', asked.opId]);
+  assert.deepEqual([(await look()).waiting, (await look()).canApply], [false, true]);
+
+  await phone.press('apply', 'a'); await settle(); await look();
+  w.undo = {status: 409, ok: false, error: 'sent'};
+  await phone.cancelApply('a'); await settle();
+  const after = await look();
+  assert.deepEqual([after.waiting, after.cancel, after.canApply, after.refused], [true, false, false, ''], 'taken: shown as it is, with no new words');
+});

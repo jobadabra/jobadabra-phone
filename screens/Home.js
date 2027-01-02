@@ -37,7 +37,7 @@ const SAID = {withdraw: 'Withdrawn.', details_skipped: 'Skipped.'};   // what th
  * `page(app)`: one application's job, or null (lib/connection.mjs).
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, page, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, unask, openForm, page, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
   const {board, boardMade, next, suggestions = [], jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
@@ -69,7 +69,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
       <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
-        {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={postingOf(jobs.find(job => job.id === open.id) || open, web)} /> : null}
+        {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} unask={unask} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={postingOf(jobs.find(job => job.id === open.id) || open, web)} /> : null}
         {undo && !open ? <Undo key={undo} said={DONE.includes(undoing) ? 'Done.' : SAID[undoing] || 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>
