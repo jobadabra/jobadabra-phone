@@ -282,6 +282,16 @@ test('live: only our server is read, Focus is the site\'s own, and nothing says 
   s.now += 20_000; await s.look();
   assert.deepEqual(s.asked, ['store?after=r1', `/api/store/focus?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, 'live']);   // `live`: Always on's new e-mails, which no record holds while the computer is off
 });
+test('live: a computer that has sent nothing for over a day is said, as its Applying rows stand since then; not from a kept answer', async () => {
+  const first = livePhone(ONLINE);
+  first.now = NOW + 3 * 86_400_000;
+  await first.phone.load(); await first.look();
+  assert.equal(first.phone.view().away?.title, awayOf(null, MADE, first.now, true).title);
+  const again = livePhone({store: {status: 0}}, first.file);
+  again.now = first.now;
+  await again.phone.load(); await again.look(); await again.look();
+  assert.deepEqual([again.phone.view().lists.jobs.length, again.phone.view().away], [1, null]);
+});
 test('live: with no internet the last answer shows after a restart, marked with its time', async () => {
   const first = livePhone(ONLINE);
   await first.phone.load(); await first.look();
