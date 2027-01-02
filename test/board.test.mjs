@@ -63,3 +63,8 @@ test('our server\'s board rows that have no step beside them get the Mac\'s way 
   assert.equal(recorded(presses[2], lists, 1), false);
   assert.ok(!all(drawn({...lists, boardLive: false}).board).some(one => one.ways), 'the computer\'s copy offers no press of its own here');
 });
+
+test('a row with the Mac\'s second line shows that one line', () => {
+  const board = boardOf({waiting: {total: 1, items: [item('w', {detail: 'Engineer · Email · Waiting 3 days', lines: ['Engineer'], company: 'Example Robotics'})]}}, how);
+  assert.deepEqual(board.waiting.items[0].lines, ['Engineer · Email · Waiting 3 days']);
+});
