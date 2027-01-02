@@ -84,9 +84,9 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
                 <View style={[styles.row, {gap: 8, marginTop: 8}]}>
                   <View style={[styles.grow, {gap: 8}, !large && styles.row]}>
                     <Where job={job} large={large} />
-                    <View style={[styles.row, {gap: 8, justifyContent: 'flex-end'}]}>
-                      <IconButton icon="close" label="Dismiss" onPress={() => dismiss(job.id)} />
-                      <IconButton icon={saved.includes(job.id) ? 'bookmark-on' : 'bookmark'} label={saved.includes(job.id) ? 'Saved' : 'Save'} on={saved.includes(job.id)} onPress={() => save(job.id)} />
+                    <View style={[styles.row, {gap: 0, justifyContent: 'flex-end'}]}>
+                      <IconButton icon="close" quiet label="Dismiss" onPress={() => dismiss(job.id)} />
+                      <IconButton icon={saved.includes(job.id) ? 'bookmark-on' : 'bookmark'} quiet label={saved.includes(job.id) ? 'Saved' : 'Save'} on={saved.includes(job.id)} onPress={() => save(job.id)} />
                     </View>
                   </View>
                 </View>
