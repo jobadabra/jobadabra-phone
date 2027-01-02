@@ -42,13 +42,12 @@ export function Button({text, kind = 'key', onPress, off, style, label}) {
     </Pressable>
   );
 }
-/** `quiet`: a small grey picture with no box, for a press that is not the card's main one; the room for the finger stays the same. */
-export function IconButton({icon, label, on, onPress, size = 44, quiet}) {
+export function IconButton({icon, label, on, onPress, size = 44}) {
   const c = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected: !!on}} onPress={onPress}
-      style={({pressed}) => [styles.iconButton, {width: size, height: size, borderColor: on ? c.signalEdge : c.buttonLine, backgroundColor: on ? c.signalSoft : 'transparent'}, quiet && {borderWidth: 0, backgroundColor: 'transparent'}, pressed && styles.dim]}>
-      <Icon name={icon} color={quiet ? c.muted : on ? c.signal : c.ink2} size={quiet ? 18 : undefined} />
+      style={({pressed}) => [styles.iconButton, {width: size, height: size, borderColor: on ? c.signalEdge : c.buttonLine, backgroundColor: on ? c.signalSoft : 'transparent'}, pressed && styles.dim]}>
+      <Icon name={icon} color={on ? c.signal : c.ink2} />
     </Pressable>
   );
 }

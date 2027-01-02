@@ -275,10 +275,46 @@ test('a job with no posting text says so where "About the job" would be, with th
   const {Job} = screen('Jobs');
   for (const decide of [true, false]) {
     spoken.length = 0;
-    const page = draw(element(Job, {job: {...lists.jobs[0], about: ''}, decide, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing, openPosting: nothing}));
+    const page = draw(element(Job, {job: {...lists.jobs[0], about: '', state: decide ? '' : 'applied'}, decide, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing, openPosting: nothing}));
     has(page, 'About the job'); has(page, 'We don’t have this job’s description. Open the posting to read it.');
-    assert.equal([...page, ...spoken].filter(word => word === 'Open posting').length, 1, 'one way to open it: the bottom one, words or picture, is not drawn too');
+    assert.equal([...page, ...spoken].filter(word => word === (decide ? 'Apply' : 'Open job page')).length, 1, 'one way to open it: the bottom one');
   }
   const nowhere = draw(element(Job, {job: {...lists.jobs[0], about: ''}, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing}));
   assert.ok(!nowhere.includes('About the job'), 'nothing to open, nothing to say');
+});
+
+// Why (2 January 2027, the owner's iPhone): "Open job" left the app for Chrome, or for the mail of a recruiter's job.
+test('"Open job" asks for the application\'s own page, and opens the address only when that cannot be had', async () => {
+  const {default: Home} = screen('Home'), asked = [], opened = [];
+  native.Linking = {openURL: link => { opened.push(link); return Promise.resolve(); }};
+  const row = (app, link) => ({id: app, app, kind: 'waiting', icon: 'mic', tone: 'info', title: app, company: 'Quarry', lines: [], pill: '', buttons: link ? [{does: 'job', text: 'Open job', link}] : []});
+  const items = [row('recruited', 'https://mail.google.com/mail/u/0/#inbox/a'), row('employer', 'https://jobs.example/9'), row('no-address', '')];
+  const find = node => (Array.isArray(node) ? node.flatMap(find) : !node || typeof node !== 'object' ? [] : node.props?.onPress && node.props.text === 'Open job' ? [node.props] : typeof node.type === 'function' ? find(node.type(node.props)) : find(node.props?.children));
+  const buttons = page => find(element(Home, {...full, state: 'list', page, lists: {...lists, board: {yourMove: {total: 0, items: []}, waiting: {total: 3, items}, suggestions: {total: 0, items: []}}}}));
+  const press = async page => { for (const button of buttons(page)) { button.onPress(); await new Promise(setImmediate); } };
+  assert.equal(buttons(nothing).length, 2, 'a job with no address has no such button, as before');
+  await press(async app => { asked.push(app); return {id: app, title: app}; });
+  assert.deepEqual([asked, opened], [['recruited', 'employer'], []]);
+  await press(async () => null);
+  await press(async () => { throw new Error('offline'); });
+  await press(undefined);
+  assert.deepEqual(opened, Array(3).fill(['https://mail.google.com/mail/u/0/#inbox/a', 'https://jobs.example/9']).flat());
+  delete native.Linking;
+});
+
+// Why (owner, 2 January 2027): "the apply button is the most important if the job was not applied".
+test('an opened job\'s buttons follow its state, and only Apply or "Open job page" is filled', () => {
+  const {Job} = screen('Jobs');
+  const buttons = (job, more = {}) => {
+    const found = [], walk = node => (Array.isArray(node) ? node.forEach(walk) : !node || typeof node !== 'object' ? null : typeof node.type === 'function' ? (node.props?.text && node.props.onPress ? found.push(node.props) : walk(node.type(node.props))) : walk(node.props?.children));
+    walk(element(Job, {job: {...lists.jobs[0], canApply: false, waiting: false, refused: '', ...job}, decide: true, from: 'Jobs', back: nothing, saved: false, save: nothing, dismiss: nothing, openPosting: nothing, apply: nothing, ...more}));
+    return found.map(one => (one.kind === 'solid' ? `*${one.text}` : one.text));
+  };
+  assert.deepEqual(buttons({}), ['*Apply', 'Dismiss', 'Save'], 'not applied, the phone cannot ask: Apply opens the page, which is not offered twice');
+  assert.deepEqual(buttons({canApply: true}), ['*Apply', 'Open job page', 'Dismiss', 'Save'], 'not applied, the computer takes it');
+  assert.deepEqual(buttons({state: 'applied'}, {decide: false}), ['*Open job page']);
+  assert.deepEqual(buttons({state: 'underway'}, {decide: false}), ['Open job page'], 'being filled, needs you, closed');
+  assert.deepEqual(buttons({waiting: true}), ['Open job page', 'Dismiss', 'Save'], 'asked already');
+  assert.deepEqual(buttons({refused: 'No.'}), ['Open job page', 'Dismiss', 'Save']);
+  assert.deepEqual(buttons({}, {openPosting: null}), ['Dismiss', 'Save'], 'no address: no Apply that leads nowhere');
 });

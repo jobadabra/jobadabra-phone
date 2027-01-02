@@ -1,5 +1,5 @@
 // The three screens and their bottom bar. Home draws what it is given: the person's own lists (screens/Connect.js), or the example's made-up ones (Example, below).
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {AccessibilityInfo, Keyboard, Linking, Pressable, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {DONE} from '../lib/copy.mjs';
@@ -28,27 +28,36 @@ function Undo({said, onPress}) {
   );
 }
 
+// A job stored under its e-mail (a recruiter's lead) has no page to open: the button must never lead to a mailbox.
+const postingOf = ({link}, web) => (link && !/^https:\/\/mail\.google\.com\//.test(link) ? () => web(link) : null);
+
 const SAID = {withdraw: 'Withdrawn.', details_skipped: 'Skipped.'};   // what the Undo bar says; the rest are a Dismiss
 /**
  * `lists`: {next, jobs, steps, saved, dismissed, kept?} (lib/copy.mjs drawn). `state`: list, loading or offline. `fresh`: the line under a screen's title. `save(id)`, `dismiss(id)`: the person's own presses. `undo`: the Dismiss that can still be taken back, with `onUndo()`.
+ * `page(app)`: one application's job, or null (lib/connection.mjs).
  * `live`, `made`, `away`: what Always on found beside the computer's lists (lib/copy.mjs). `under`: something above it already keeps clear of the top of the screen. `onSub`, `onPhone`: see Head in parts.js.
  */
-export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
+export default function Home({lists = NOTHING, live, made, away, state, fresh, save, dismiss, apply, openForm, page, onSub, onPhone, under = false, undo, onUndo, looked, done, undoing, start = {}}) {
   const c = useTheme();
   const [tab, setTab] = useState(start.tab || 'Focus'), [step, setStep] = useState(start.step || 'needs'), [open, setOpen] = useState(start.job || null), [only, setOnly] = useState(false), [query, setQuery] = useState('');
   const {board, boardMade, next, suggestions = [], jobs, steps, saved, dismissed, kept = {}, unseen = []} = lists, waiting = countOf(steps.needs), left = id => { dismiss(id); setOpen(null); };
   const web = link => Linking.openURL(link).catch(() => {});
   // The list with the search field stays mounted under the job, so its keyboard would stay over the job too.
+  const asked = useRef(0);   // an application's page that is slow to come opens only if nothing else was opened meanwhile
   const openJob = job => { Keyboard.dismiss(); setOpen(job); };
+  useEffect(() => { asked.current++; }, [open, tab]);
   const mine = focusOf(steps, next), openStep = name => { setStep(name); setTab('Applying'); };
   const openRow = row => openJob({...(jobs.find(job => job.id === row.job) || {...row, job: undefined, fits: [], check: []}), note: row.note});
   const common = {state, fresh, onSub, onPhone, openForm, openJob};
   const does = item => (item.does === 'form' ? openForm() : item.does === 'job' ? openJob(item.job) : web(item.does));
-  // A board button: a posting this phone lists opens here, any other address in the browser; Done is the person's own press.
+  // A board button: a job this phone lists, or an application our server can show, opens here; any other address in the browser; Done is the person's own press.
   const press = (item, button) => {
     if (button.does === 'done') return done?.(button.what, item.app);
     const job = button.does === 'job' && jobs.find(one => one.link === button.link);
-    return job ? openJob(job) : web(button.link);
+    if (job) return openJob(job);
+    if (button.does !== 'job' || !item.app || !page) return web(button.link);
+    const mine = ++asked.current, still = then => found => mine === asked.current && then(found);
+    return page(item.app).then(still(found => (found ? openJob(found) : web(button.link))), still(() => web(button.link)));
   };
   const screens = {
     Focus: () => <Focus {...common} board={board} boardMade={boardMade} press={press} done={done} next={next} suggestions={suggestions} needs={mine.needs} ready={mine.ready} openRow={openRow} openStep={openStep} matches={strong(jobs.filter(job => !mine.taken.has(job.id)), {saved, dismissed})} does={does} live={live} made={made} away={away} />,
@@ -60,7 +69,7 @@ export default function Home({lists = NOTHING, live, made, away, state, fresh, s
       <SafeAreaView edges={under ? [] : ['top']} style={styles.grow}>
         {/* The list stays mounted under an opened job, so Back returns to the same place in it. */}
         <View style={[styles.grow, open && {display: 'none'}]}>{screens[tab]()}</View>
-        {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={open.link ? () => web(open.link) : null} /> : null}
+        {open ? <Job job={jobs.find(job => job.id === open.id) || open} note={open.note} apply={apply} from={tab} back={() => setOpen(null)} saved={saved.includes(open.id)} kept={kept[open.id]} save={save} dismiss={left} decide={jobs.some(job => job.id === open.id)} openPosting={postingOf(jobs.find(job => job.id === open.id) || open, web)} /> : null}
         {undo && !open ? <Undo key={undo} said={DONE.includes(undoing) ? 'Done.' : SAID[undoing] || 'Dismissed.'} onPress={onUndo} /> : null}
       </SafeAreaView>
       <SafeAreaView edges={['bottom']} style={{backgroundColor: c.surface, borderTopWidth: open ? 0 : 1, borderTopColor: c.line}}>

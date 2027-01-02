@@ -1,7 +1,7 @@
 // Jobs: the best matches, and one of them opened. Save and Dismiss are the person's own; Apply asks their computer to fill the form, and nothing here sends it.
 import {useEffect, useRef, useState} from 'react';
 import {PanResponder, Pressable, ScrollView, TextInput, View, useWindowDimensions} from 'react-native';
-import {GROWS, Button, Card, Empty, Head, IconButton, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
+import {GROWS, Button, Card, Empty, Head, Loading, Muted, Name, Offline, Pill, Ring, Source, T, styles} from './parts';
 import {Icon} from './icons';
 import {useTheme} from './theme';
 import {NOT_SENT, WAITING} from '../lib/copy.mjs';
@@ -71,24 +71,21 @@ export function Jobs({live, made, openLink, state, fresh, jobs, saved, kept = {}
           {live_.length ? <Source title="New from Always on" when={live.pill} tone={live.fresh ? 'good' : undefined} /> : null}
           {live_.map(job => <LiveCard key={job.id} job={job} open={openLink} fresh={unseen.includes(job.id)} />)}
           {live_.length && list.length ? <Source title="From your computer" when={made} tone="warn" /> : null}
-          {/* accessible={false}: a pressable reads as one item and hides its buttons from VoiceOver. The words open the job; Dismiss and Save stay their own. */}
+          {/* The whole card opens the job. Save and Dismiss are on the opened job (owner, 2 January 2027); VoiceOver has them here too, as the card's actions. */}
           {list.map(job => (
-            <Pressable key={job.id} accessible={false} onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}>
-              <Card style={{paddingBottom: 10}}>
-                <View accessible accessibilityRole="button" onAccessibilityTap={() => openJob(job)}>
-                  <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View>{unseen.includes(job.id) ? <Pill text="New" tone="info" /> : null}</View>
-                  {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
-                  {job.waiting ? <Muted style={{marginTop: 8}}>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}
-                  {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
-                </View>
-                <View style={[styles.row, {gap: 8, marginTop: 8}]}>
-                  <View style={[styles.grow, {gap: 8}, !large && styles.row]}>
+            <Pressable key={job.id} accessibilityRole="button" onPress={() => openJob(job)} style={({pressed}) => pressed && styles.dim}
+              accessibilityActions={[{name: 'save', label: saved.includes(job.id) ? 'Saved' : 'Save'}, {name: 'dismiss', label: 'Dismiss'}]}
+              onAccessibilityAction={({nativeEvent}) => (nativeEvent.actionName === 'save' ? save(job.id) : nativeEvent.actionName === 'dismiss' ? dismiss(job.id) : openJob(job))}>
+              <Card>
+                <View style={styles.row}>{job.fit == null ? null : <Ring fit={job.fit} />}<View style={styles.grow}><Name>{job.title}</Name><Muted>{job.company}</Muted></View>{unseen.includes(job.id) ? <Pill text="New" tone="info" /> : null}</View>
+                {kept[job.id] ? <Muted style={{marginTop: 8}}>{KEPT[kept[job.id]]}</Muted> : null}
+                {job.waiting ? <Muted style={{marginTop: 8}}>{job.unsent ? NOT_SENT : WAITING}</Muted> : null}
+                {job.why ? <T style={{fontSize: 14, lineHeight: 20, color: c.ink2, marginTop: 10}}>{job.why}</T> : null}
+                <View style={[styles.row, {gap: 8, marginTop: 10}]}>
+                  <View style={[styles.grow, {gap: 8, alignItems: large ? 'flex-start' : 'center'}, !large && styles.row]}>
                     <Where job={job} large={large} />
-                    <View style={[styles.row, {gap: 0, justifyContent: 'flex-end'}]}>
-                      <IconButton icon="close" quiet label="Dismiss" onPress={() => dismiss(job.id)} />
-                      <IconButton icon={saved.includes(job.id) ? 'bookmark-on' : 'bookmark'} quiet label={saved.includes(job.id) ? 'Saved' : 'Save'} on={saved.includes(job.id)} onPress={() => save(job.id)} />
-                    </View>
                   </View>
+                  <Icon name="chevron" color={c.muted} size={18} />
                 </View>
               </Card>
             </Pressable>))}
@@ -111,6 +108,9 @@ const List = ({title, icon, tone, lines}) => { const c = useTheme(); return line
 /** One job. `decide`: false for a job already applied to, whose Save and Dismiss would mean nothing. */
 export function Job({job, from, back, saved, kept, save, dismiss, apply, openPosting, decide, note}) {
   const c = useTheme(), [asking, setAsking] = useState(false);
+  const asks = !!(decide && apply && job.canApply), above = !!(job.waiting || job.refused || asks);
+  // Not applied, and the phone cannot ask the computer: "Apply" opens the employer's page and says nothing of Jobadabra applying. `state`: lib/copy.mjs.
+  const opens = !!openPosting && !asks && !job.state && !job.waiting && !job.refused;
   // A swipe from the left edge goes back, as everywhere on an iPhone. It is taken before the scroll view, and only when it is clearly sideways.
   const out = useRef(back);
   out.current = back;
@@ -120,7 +120,7 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
       <Pressable accessibilityRole="button" onPress={back} hitSlop={8} style={[styles.row, {gap: 2, alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14}]}><Icon name="chevron" color={c.signal} style={{transform: [{rotate: '180deg'}]}} /><T style={{fontSize: 16, fontWeight: '600', color: c.signal}}>{from}</T></Pressable>
       <ScrollView style={styles.grow} contentContainerStyle={styles.list}>
         <View style={styles.row}>{job.fit ? <Ring fit={job.fit} size={64} /> : null}<View style={styles.grow}><T style={{fontSize: 23, lineHeight: 28, fontWeight: '700', letterSpacing: -0.4}} accessibilityRole="header">{job.title}</T><Muted style={{fontSize: 16, lineHeight: 22}}>{job.company}</Muted></View></View>{kept ? <Muted>{KEPT[kept]}</Muted> : null}
-        <View style={[styles.row, {flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}{job.posted ? <Fact icon="clock" text={`Posted ${job.posted}`} /> : null}</View>
+        <View style={[styles.row, {flexWrap: 'wrap'}]}>{job.place ? <Fact icon="pin" text={job.place} /> : null}{job.stage ? <Pill text={job.stage} /> : null}{job.mode ? <Pill text={job.mode} tone={MODE[job.mode]} /> : null}{job.posted ? <Fact icon="clock" text={`Posted ${job.posted}`} /> : null}</View>
         {note ? <Card tone="warn"><T style={styles.strong}>{note[0]}</T><Muted>{note[1]}</Muted></Card> : null}
         {job.facts?.length ? <Card style={{gap: 8}}>{job.facts.map(([label, value]) => <View key={label} style={[styles.row, {alignItems: 'flex-start'}]}><Muted style={{width: 108}}>{label}</Muted><T style={styles.grow}>{value}</T></View>)}</Card> : null}
         {job.why ? <Card><T style={{lineHeight: 22, color: c.ink2}}>{job.why}</T></Card> : null}
@@ -128,17 +128,18 @@ export function Job({job, from, back, saved, kept, save, dismiss, apply, openPos
         <List title="Why it fits" icon="tick" tone="good" lines={job.fits} /><List title="What to check" icon="bang-circle" tone="warn" lines={job.check} />
         {job.about ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><Posting text={job.about} /></Card>
           // Why (a real iPhone, 1 January 2027): some copies hold no posting text (13 of 119 jobs) and the page ended after the reason, as if broken.
-          : openPosting ? <Card style={{gap: 10}}><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{color: c.ink2, lineHeight: 22}}>We don’t have this job’s description. Open the posting to read it.</T><Button text="Open posting" onPress={openPosting} /></Card> : null}
+          : openPosting ? <Card><T style={styles.h3} accessibilityRole="header">About the job</T><T style={{color: c.ink2, lineHeight: 22, marginTop: 8}}>We don’t have this job’s description. Open the posting to read it.</T></Card> : null}
       </ScrollView>
-      {job.waiting || job.refused || (decide && apply && job.canApply) ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
+      {above ? <View style={{gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line}}>
         {job.refused ? <Muted style={{textAlign: 'center'}}>{job.refused}</Muted> : null}
         {job.waiting ? <View style={[styles.row, styles.center, {gap: 8, minHeight: 44}]}><Icon name="clock" color={c.muted} size={18} /><Muted style={{flexShrink: 1}}>{job.unsent ? NOT_SENT : WAITING}</Muted></View>
-          : !(decide && apply && job.canApply) ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="key" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
-            : <Button text="Apply" kind="key" onPress={() => setAsking(true)} />}
+          : !asks ? null : asking ? <><T style={{textAlign: 'center'}}>Jobadabra on your computer fills this form. You send it.</T><View style={{flexDirection: 'row', gap: 10}}><Button text="Cancel" kind="plain" style={styles.grow} onPress={() => setAsking(false)} /><Button text="Apply" kind="solid" style={styles.grow} onPress={() => { setAsking(false); apply(job.id); }} /></View></>
+            : <Button text="Apply" kind="solid" onPress={() => setAsking(true)} />}
       </View> : null}
-      {!decide && !job.about ? null : <View style={{flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: job.waiting || job.refused || (decide && apply && job.canApply) ? 0 : 1, borderTopColor: c.line}}>
-        {decide ? <><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'solid'} style={styles.grow} onPress={() => save(job.id)} />{openPosting && job.about ? <IconButton icon="external" label="Open posting" size={48} onPress={openPosting} /> : null}</>
-          : openPosting && job.about ? <Button text="Open posting" style={styles.grow} onPress={openPosting} /> : null}
+      {/* One filled button (owner, 2 January 2027): Apply for a job not applied to, "Open job page" once it was. Dismiss and Save are the smaller pair under it. */}
+      {!decide && !openPosting ? null : <View style={{gap: 10, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surface, borderTopWidth: above ? 0 : 1, borderTopColor: c.line}}>
+        {opens ? <Button text="Apply" kind="solid" onPress={openPosting} /> : openPosting ? <Button text="Open job page" kind={job.state === 'applied' ? 'solid' : 'plain'} onPress={openPosting} /> : null}
+        {decide ? <View style={{flexDirection: 'row', gap: 10}}><Button text="Dismiss" kind="plain" style={styles.grow} onPress={() => dismiss(job.id)} /><Button text={saved ? 'Saved' : 'Save'} kind={saved ? 'key' : 'plain'} style={styles.grow} onPress={() => save(job.id)} /></View> : null}
       </View>}
     </View>
   );
