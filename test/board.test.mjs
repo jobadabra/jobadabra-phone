@@ -76,3 +76,9 @@ test('an advice card can be answered as on the Mac, and a computer-only button i
   assert.deepEqual([shown.ways.map(way => way.label), other.macWord], [['Not now', 'Not true'], 'Add details']);
   assert.deepEqual(drawn(lists, [{id: '1', what: 'not_now', job: 'row:i1', at: 0, row: true}], 1).board.suggestions.items.map(one => one.id), ['d']);
 });
+
+test('today\'s progress and the funnel counts come through, and half an answer shows nothing', () => {
+  const empty = {yourMove: {items: []}, waiting: {items: []}, suggestions: {items: []}};
+  const shown = boardOf({...empty, today: {applied: 2, target: 5}, funnel: {applied: 16}});
+  assert.deepEqual([shown.today, shown.funnel], [{applied: 2, target: 5}, undefined]);
+});

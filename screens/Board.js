@@ -27,6 +27,19 @@ function Item({item, off, press, done}) {
   );
 }
 
+// Today's progress, as the top of the computer's Focus says it.
+function Today({today, funnel}) {
+  const c = useTheme(), part = Math.min(1, today.applied / Math.max(1, today.target));
+  return (
+    <Card style={{paddingVertical: 12, gap: 6}}>
+      <Name>Today's progress</Name>
+      <T><T style={{fontSize: 22, fontWeight: '700'}}>{today.applied}</T>{` / ${today.target} applications today`}</T>
+      <View style={{height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: c.line}}><View style={{height: 6, width: `${Math.round(part * 100)}%`, backgroundColor: c.signal}} /></View>
+      {funnel ? <Muted>{`Applied ${funnel.applied} · Replies ${funnel.replies}`}</Muted> : null}
+    </Card>
+  );
+}
+
 /** `board`: lib/board.mjs boardOf. `press(item, button)`; `done`: as RowPresses takes it. `made`: when the computer made it, where it is older than the lists around it. */
 export function Board({board, made, off, press, done}) {
   const c = useTheme(), [chosen, setChosen] = useState(picked), [all, setAll] = useState(false);
@@ -35,6 +48,7 @@ export function Board({board, made, off, press, done}) {
   const {items} = board.suggestions, shown = all ? items : items.slice(0, FIRST);
   return <>
     {made ? <Source title="From your computer" when={made} tone="warn" /> : null}
+    {board.today ? <Today today={board.today} funnel={board.funnel} /> : null}
     <T style={[styles.h2, {marginLeft: 4}]} accessibilityRole="header">Up next</T>
     <View style={{flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: c.line}}>
       {TABS.map(([name, text]) => { const on = tab === name; return (
