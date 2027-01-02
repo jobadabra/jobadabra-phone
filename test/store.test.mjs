@@ -518,3 +518,17 @@ test('a job whose posting says none of it has no facts rows at all', () => {
   const [job] = drawn(pickOf(null, {made: '', got: '2027-01-02T10:00:00Z', focus: [], applying: [], jobs: listOf(sent, 'jobs')}).shown, []).jobs;
   assert.deepEqual([job.facts, job.does], [[], []]);
 });
+
+test('one application\'s page is asked for by its id; anything but a readable job is none', async () => {
+  const s = server({status: 200, ok: true, job: {id: 'a 1', role: 'Role', company: 'Quarry', stage: 'Interviewing', link: 'https://jobs.example/1', about: 'Words.', saved: false}}, {status: 404, error: 'gone'}, {status: 0}, {status: 200, ok: true, job: {id: 'x'}});
+  const job = await s.store.job('t', 'a 1');
+  assert.deepEqual([job.role, job.company, job.stage, job.about], ['Role', 'Quarry', 'Interviewing', 'Words.']);
+  assert.deepEqual([await s.store.job('t', 'gone'), await s.store.job('t', 'offline'), await s.store.job('t', 'odd')], [null, null, null]);
+  assert.equal(s.asked[0], '/api/store/job?app=a%201');
+});
+
+test('an application\'s own page knows whether it was applied to', async () => {
+  const {pageOf} = await import('../lib/copy.mjs');
+  assert.deepEqual(['', 'Saved', 'Kit ready', 'Recruiter lead', 'Applying', 'Dismissed', 'Closed', 'Applied', 'Interviewing', 'Rejected'].map(stage => pageOf({id: 'a', role: 'Role', stage}).state),
+    ['', '', '', '', 'underway', 'underway', 'underway', 'applied', 'applied', 'applied']);
+});
