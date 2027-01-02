@@ -68,3 +68,11 @@ test('a row with the Mac\'s second line shows that one line', () => {
   const board = boardOf({waiting: {total: 1, items: [item('w', {detail: 'Engineer · Email · Waiting 3 days', lines: ['Engineer'], company: 'Example Robotics'})]}}, how);
   assert.deepEqual(board.waiting.items[0].lines, ['Engineer · Email · Waiting 3 days']);
 });
+
+test('an advice card can be answered as on the Mac, and a computer-only button is named', () => {
+  const card = {id: 'insight:row:i1', app: 'row:i1', kind: 'insight', title: 'Name Kubernetes higher up', detail: 'Skills', buttons: []};
+  const lists = {focus: [], jobs: [], applying: [], boardLive: true, board: {suggestions: {total: 2, items: [card, {id: 'd', title: 'd', buttons: [{does: 'mac', text: 'Add details'}]}]}}};
+  const [shown, other] = drawn(lists).board.suggestions.items;
+  assert.deepEqual([shown.ways.map(way => way.label), other.macWord], [['Not now', 'Not true'], 'Add details']);
+  assert.deepEqual(drawn(lists, [{id: '1', what: 'not_now', job: 'row:i1', at: 0, row: true}], 1).board.suggestions.items.map(one => one.id), ['d']);
+});
