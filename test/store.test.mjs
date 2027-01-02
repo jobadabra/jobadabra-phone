@@ -566,9 +566,9 @@ test('live: Apply is asked of the computer only where our site says one can take
   const jobs = async s => { await s.store.see('t'); return drawn(pickOf(null, s.store.lists()).shown, []).jobs; };
   assert.equal((await jobs(live(false)))[0].canApply, false, 'no computer said so');
   assert.equal((await jobs(live(true)))[0].canApply, true);
-  const asked = await jobs(live(true, [['w', {state: 'waiting'}], ['t', {state: 'taken'}], ['o', {state: 'no', why: 'old'}], ['s', {state: 'no', why: 'sent'}], ['x', {state: 'odd'}]]));
+  const asked = await jobs(live(true, [['w', {state: 'waiting'}], ['t', {state: 'taken'}], ['o', {state: 'no', why: 'old'}], ['s', {state: 'no', why: 'sent'}], ['x', {state: 'odd'}], ['e', {state: 'no', why: 'eligible'}]]));
   assert.deepEqual(asked.slice(1).map(one => [one.id, one.waiting, one.canApply, one.refused]), [['w', true, false, ''], ['t', true, false, ''],
-    ['o', false, true, 'Your computer didn’t start this in 3 days. Press Apply again.'], ['s', false, false, 'You already applied to this job.'], ['x', false, true, '']]);
+    ['o', false, true, 'Your computer didn’t start this in 3 days. Press Apply again.'], ['s', false, false, 'You already applied to this job.'], ['x', false, true, ''], ['e', false, false, 'You may not be eligible for this job. To apply anyway, open it on your computer.']]);
   const own = drawn(pickOf(null, {made: '', got: MADE, focus: [], applying: [], canAsk: 1, jobs: listOf([job('a', 0)], 'jobs')}).shown, [{id: 'p1', what: 'apply', job: 'a', at: Date.parse(MADE)}], Date.parse(MADE));
   assert.deepEqual([own.jobs[0].waiting, own.jobs[0].unsent, own.jobs[0].canApply, own.steps.filling[0].rows[0].job], [true, true, false, 'a'], 'this phone\'s own press, before our site has it');
 });
